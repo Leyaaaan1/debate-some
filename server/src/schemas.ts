@@ -2,7 +2,6 @@ import { z } from "zod";
 
 const money = z.number().min(0).max(1_000_000_000).nullable().optional();
 
-// ---------- Debate ----------
 export const PurchaseSchema = z
     .object({
         item: z.string().trim().min(1).max(200),
@@ -57,6 +56,30 @@ export const AiExtractionSchema = z.object({
         )
         .max(50),
 });
+
+// ---------- Chat turns (the user jumps into the debate) ----------
+const HistoryItemSchema = z.object({
+    role: z.enum(["user", "advocate", "skeptic"]),
+    text: z.string().max(600),
+});
+
+// 4 starting messages + 3 per turn (user, advocate, skeptic), for up to 4 turns, is 16.
+const HistorySchema = z.array(HistoryItemSchema).max(20);
+
+export const TurnSchema = z.object({
+    purchase: PurchaseSchema,
+    history: HistorySchema,
+    userMessage: z.string().trim().min(1).max(300),
+});
+
+// Final verdict after chatting: same as a turn, but with no new user message.
+export const VerdictRequestSchema = z.object({
+    purchase: PurchaseSchema,
+    history: HistorySchema,
+});
+
+export type TurnRequest = z.infer<typeof TurnSchema>;
+export type VerdictRequest = z.infer<typeof VerdictRequestSchema>;
 
 // What the app receives after cleaning.
 export type ExtractedItem = {

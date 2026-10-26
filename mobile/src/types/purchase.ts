@@ -1,4 +1,6 @@
+// Save as src/types/purchase.ts (replaces the old one)
 export type PaymentType = "cash" | "installment";
+export type PayFrequency = "monthly" | "semi_monthly" | "weekly" | "irregular";
 
 // Must match PurchaseSchema on the server.
 export type Purchase = {
@@ -11,4 +13,8 @@ export type Purchase = {
   income?: number | null;
   savings?: number | null;
   expenses?: number | null;
+  emergencyFund?: number | null;
+  payFrequency?: PayFrequency | null;
+  payDays?: number[] | null;
+  installmentDueDay?: number | null;
 };

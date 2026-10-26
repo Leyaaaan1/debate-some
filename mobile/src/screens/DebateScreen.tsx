@@ -1,11 +1,10 @@
+// Save as src/screens/DebateScreen.tsx (replaces the old one)
 import { useEffect, useRef, useState } from "react";
 import {
-  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -13,15 +12,20 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { AppText, Button, Notice } from "@/components";
-import { loadFinance } from "@/db/financeRepo";
 import {
   requestDebate,
   requestTurn,
   requestVerdict,
   type HistoryItem,
 } from "@/services/debateService";
-import { agentColors, colors, layout, radius, spacing, textStyles, verdictColors } from "@/theme";
-import type { Agent, DebateMessage, Purchase, Verdict } from "@/types";
+import { loadFinanceSnapshot } from "@/services/financeSnapshot";
+import { colors } from "@/theme";
+import type { DebateMessage, Purchase, Verdict } from "@/types";
+import { Bubble, TypingBubble, VerdictCard, agentLabel, type Entry } from "./debate/ChatParts";
+import { MascotPlaceholder, type MascotMood } from "./debate/MascotPlaceholder";
+import { StatusStrip, type ChatStatus } from "./debate/StatusStrip";
+import { screenStyles as styles } from "./debate/styles";
+import { useChatScroll } from "./debate/useChatScroll";
 import type { ReviewedItem } from "./upload/items";
 
 type Props = {
@@ -29,38 +33,28 @@ type Props = {
   onBack: () => void;
 };
 
-type Entry = {
-  id: string;
-  side: "left" | "right";
-  agent?: Agent | "advisor";
-  stage?: string;
-  text: string;
-};
-
 type Step =
     | "purpose"
     | "payment"
     | "monthly"
     | "months"
+    | "dueday"
     | "loading"
     | "revealing"
     | "chat"
     | "done"
     | "error";
 
-const AGENT_LABEL: Record<Agent | "advisor", string> = {
-  advocate: "Advocate",
-  skeptic: "Skeptic",
-  advisor: "Advisor",
-};
-
 // How many times the user can jump in. Keeps the chat focused and the model calls low.
 const MAX_TURNS = 4;
 
-const VERDICT_LABEL = { BUY: "Buy it", WAIT: "Wait", DONT_BUY: "Don't buy" } as const;
+// The typing dots show this long before an adviser starts writing.
+const TYPING_DELAY_MS = 700;
 
 const num = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
+
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 // Reads the reviewed item without assuming more than name / price / quantity.
 function readItem(item: ReviewedItem | undefined) {
@@ -71,129 +65,6 @@ function readItem(item: ReviewedItem | undefined) {
     name: String(r.name ?? "this item"),
     total: unit * (qty > 0 ? qty : 1),
   };
-}
-
-function avatarStyle(agent: Entry["agent"]) {
-  if (agent === "advocate") return { backgroundColor: colors.accent };
-  if (agent === "skeptic") return { backgroundColor: colors.textSecondary };
-  return { backgroundColor: colors.primary };
-}
-
-function TypingDots() {
-  const dots = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
-
-  useEffect(() => {
-    const loops = dots.map((d, i) =>
-        Animated.loop(
-            Animated.sequence([
-              Animated.delay(i * 160),
-              Animated.timing(d, { toValue: 1, duration: 320, useNativeDriver: true }),
-              Animated.timing(d, { toValue: 0.3, duration: 320, useNativeDriver: true }),
-              Animated.delay((2 - i) * 160),
-            ])
-        )
-    );
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [dots]);
-
-  return (
-      <View style={styles.dotsRow}>
-        {dots.map((d, i) => (
-            <Animated.View key={i} style={[styles.dot, { opacity: d }]} />
-        ))}
-      </View>
-  );
-}
-
-function Avatar({ agent }: { agent: Entry["agent"] }) {
-  return (
-      <View style={[styles.avatar, avatarStyle(agent)]}>
-        <Text style={styles.avatarText}>{AGENT_LABEL[agent ?? "advisor"].charAt(0)}</Text>
-      </View>
-  );
-}
-
-function Bubble({ entry }: { entry: Entry }) {
-  if (entry.side === "right") {
-    return (
-        <View style={[styles.row, styles.rowRight]}>
-          <View style={[styles.bubble, styles.bubbleMine]}>
-            <Text style={styles.mineText}>{entry.text}</Text>
-          </View>
-        </View>
-    );
-  }
-
-  const agent = entry.agent ?? "advisor";
-  const tone =
-      agent === "advocate"
-          ? agentColors.advocate
-          : agent === "skeptic"
-              ? agentColors.skeptic
-              : { bg: colors.surfaceMuted, fg: colors.text };
-
-  return (
-      <View style={[styles.row, styles.rowLeft]}>
-        <Avatar agent={agent} />
-        <View style={styles.leftColumn}>
-          <AppText variant="label" color="textSecondary">
-            {AGENT_LABEL[agent]}
-            {entry.stage ? ` · ${entry.stage}` : ""}
-          </AppText>
-          <View style={[styles.bubble, styles.bubbleTheirs, { backgroundColor: tone.bg }]}>
-            <Text style={[textStyles.body, { color: tone.fg }]}>{entry.text}</Text>
-          </View>
-        </View>
-      </View>
-  );
-}
-
-function List({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-      <View style={styles.listBlock}>
-        <AppText variant="label" color="textSecondary">
-          {title}
-        </AppText>
-        {items.map((t, i) => (
-            <View key={i} style={styles.listRow}>
-              <Text style={styles.bullet}>•</Text>
-              <View style={styles.flex}>
-                <AppText variant="body">{t}</AppText>
-              </View>
-            </View>
-        ))}
-      </View>
-  );
-}
-
-function VerdictCard({ verdict }: { verdict: Verdict }) {
-  const tone = verdictColors[verdict.verdict];
-  return (
-      <View style={styles.verdictCard}>
-        <View style={[styles.verdictBadge, { backgroundColor: tone.bg }]}>
-          <Text style={[textStyles.subheading, { color: tone.fg }]}>
-            {VERDICT_LABEL[verdict.verdict]}
-          </Text>
-          <Text style={[textStyles.label, { color: tone.fg }]}>
-            {verdict.confidence} confidence
-          </Text>
-        </View>
-        <AppText variant="body">{verdict.summary}</AppText>
-        <List title="Reasons to buy" items={verdict.reasonsFor} />
-        <List title="Reasons not to" items={verdict.reasonsAgainst} />
-        <List title="Missing information" items={verdict.missingInfo} />
-        {verdict.wouldChangeIf ? (
-            <View style={styles.listBlock}>
-              <AppText variant="label" color="textSecondary">
-                This would change if
-              </AppText>
-              <AppText variant="body">{verdict.wouldChangeIf}</AppText>
-            </View>
-        ) : null}
-      </View>
-  );
 }
 
 export function DebateScreen({ items, onBack }: Props) {
@@ -216,11 +87,11 @@ export function DebateScreen({ items, onBack }: Props) {
   // The message being "typed" right now, and how many of its words are visible.
   const [current, setCurrent] = useState<DebateMessage | null>(null);
   const [shown, setShown] = useState(0);
+  const [showAll, setShowAll] = useState(false); // show the full conversation history
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [step, setStep] = useState<Step>("purpose");
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
-  const scrollRef = useRef<ScrollView>(null);
 
   // What the server needs to continue the chat. The app keeps it; the server stores nothing.
   const purchaseRef = useRef<Purchase | null>(null);
@@ -230,28 +101,41 @@ export function DebateScreen({ items, onBack }: Props) {
   const [turnsUsed, setTurnsUsed] = useState(0);
 
   // What the user told us in the chat.
-  const answers = useRef<{ purpose: string; monthly: number | null; months: number | null }>({
+  const answers = useRef<{
+    purpose: string;
+    monthly: number | null;
+    months: number | null;
+    dueDay: number | null;
+  }>({
     purpose: "",
     monthly: null,
     months: null,
+    dueDay: null,
   });
+
+  // ----- Tap to fast-forward -----
+  // A tap on the chat shows the rest of the message that is being typed right now.
+  // The conversation keeps going by itself either way.
+  const handleTap = () => {
+    if (step !== "revealing" || !current) return;
+    setShown(wordCount(current.text));
+  };
+
+  const scroll = useChatScroll({ onTap: handleTap });
 
   const say = (text: string) =>
       setEntries((list) => [...list, { id: makeId(), side: "left", agent: "advisor", text }]);
-  const reply = (text: string) =>
-      setEntries((list) => [...list, { id: makeId(), side: "right", text }]);
+  const reply = (text: string) => {
+    setEntries((list) => [...list, { id: makeId(), side: "right", text }]);
+    scroll.followLatest(); // the user acted, so go back to the latest message
+  };
 
   const startDebate = async (payment: "cash" | "installment") => {
     setStep("loading");
     setError(null);
     setVerdict(null);
     try {
-      const finance = await loadFinance(db);
-      const income = finance.incomes.reduce((s, i) => s + i.amount, 0);
-      const obligations =
-          finance.expenses.reduce((s, e) => s + e.amount, 0) +
-          finance.bills.reduce((s, b) => s + b.amount, 0) +
-          finance.loans.reduce((s, l) => s + l.monthlyPayment, 0);
+      const finance = await loadFinanceSnapshot(db);
 
       const purchase: Purchase = {
         item: item.name,
@@ -260,9 +144,13 @@ export function DebateScreen({ items, onBack }: Props) {
         payment,
         monthly: payment === "installment" ? answers.current.monthly : null,
         months: payment === "installment" ? answers.current.months : null,
-        income: income > 0 ? income : null,
+        installmentDueDay: payment === "installment" ? answers.current.dueDay : null,
+        income: finance.income,
         savings: finance.savings,
-        expenses: obligations > 0 ? obligations : null,
+        expenses: finance.expenses,
+        emergencyFund: finance.emergencyFund,
+        payFrequency: finance.payFrequency,
+        payDays: finance.payDays,
       };
 
       const result = await requestDebate(purchase);
@@ -371,6 +259,20 @@ export function DebateScreen({ items, onBack }: Props) {
       answers.current.months = Math.round(value);
       reply(`${Math.round(value)} months`);
       setInput("");
+      say("Which day of the month is the payment due? You can skip this.");
+      setStep("dueday");
+      return;
+    }
+
+    if (step === "dueday") {
+      const day = Math.round(value);
+      reply(`Day ${day}`);
+      setInput("");
+      if (day > 31) {
+        say("Please enter a day from 1 to 31.");
+        return;
+      }
+      answers.current.dueDay = day;
       startDebate("installment");
     }
   };
@@ -386,9 +288,15 @@ export function DebateScreen({ items, onBack }: Props) {
     setStep("monthly");
   };
 
+  const skipDueDay = () => {
+    reply("Skip");
+    answers.current.dueDay = null;
+    startDebate("installment");
+  };
+
   const retry = () => retryRef.current?.();
 
-  // A: pick the next message. Show typing dots for a moment, then start it.
+  // A: start the next message. The typing dots show for a moment first.
   useEffect(() => {
     if (step !== "revealing" || current) return;
     if (pending.length === 0) {
@@ -399,7 +307,7 @@ export function DebateScreen({ items, onBack }: Props) {
       setCurrent(pending[0]);
       setPending(pending.slice(1));
       setShown(1);
-    }, 700);
+    }, TYPING_DELAY_MS);
     return () => clearTimeout(timer);
   }, [step, pending, current]);
 
@@ -433,6 +341,7 @@ export function DebateScreen({ items, onBack }: Props) {
     return () => clearTimeout(timer);
   }, [current, shown]);
 
+  // ----- What the screen shows -----
   const streamingEntry: Entry | null = current
       ? {
         id: current.id,
@@ -443,13 +352,45 @@ export function DebateScreen({ items, onBack }: Props) {
       }
       : null;
 
-  const typingAgent: Entry["agent"] = pending[0] ? pending[0].agent : "advisor";
-  const showTyping = step === "loading" || (step === "revealing" && !current);
+  const typing = step === "loading" || (step === "revealing" && !current && pending.length > 0);
+  const speaking = step === "revealing" && !!current;
+
+  const status: ChatStatus | null =
+      step === "done" ? "finished" : typing ? "typing" : speaking ? "speaking" : null;
+
+  const speaker =
+      speaking && current
+          ? agentLabel(current.agent)
+          : typing && step === "revealing" && pending[0]
+              ? agentLabel(pending[0].agent)
+              : undefined;
+
+  const mood: MascotMood =
+      step === "done" ? "done" : typing ? "thinking" : speaking ? "talking" : "idle";
+
+  // By default only the current exchange is shown: your last message and everything after it.
+  const lastUserIndex = entries.map((e) => e.side).lastIndexOf("right");
+  const hiddenCount = Math.max(lastUserIndex, 0);
+  const visibleEntries = showAll ? entries : entries.slice(hiddenCount);
+
+  const toggleHistory = () => {
+    const next = !showAll;
+    setShowAll(next);
+    // Expanding keeps your place (the list holds its position). Collapsing returns to the latest.
+    if (!next) scroll.followLatest();
+  };
+
+  // New message or typing indicator: animate that one scroll.
+  useEffect(() => {
+    scroll.markNewItem();
+  }, [entries.length, current?.id, typing, scroll.markNewItem]);
+
   const turnsLeft = MAX_TURNS - turnsUsed;
   const showComposer =
       step === "purpose" ||
       step === "monthly" ||
       step === "months" ||
+      step === "dueday" ||
       (step === "chat" && turnsLeft > 0);
 
   return (
@@ -472,30 +413,59 @@ export function DebateScreen({ items, onBack }: Props) {
             </View>
           </View>
 
-          <ScrollView
-              ref={scrollRef}
-              style={styles.flex}
-              contentContainerStyle={styles.messages}
-              onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: step !== "revealing" })}
-              keyboardShouldPersistTaps="handled"
-          >
-            {entries.map((e) => (
-                <Bubble key={e.id} entry={e} />
-            ))}
+          {/* Hidden while the keyboard is open so small screens keep room for the chat. */}
+          {scroll.keyboardOpen ? null : <MascotPlaceholder mood={mood} />}
 
-            {streamingEntry ? <Bubble entry={streamingEntry} /> : null}
+          {hiddenCount > 0 ? (
+              <Pressable
+                  onPress={toggleHistory}
+                  style={styles.historyBar}
+                  accessibilityRole="button"
+                  accessibilityLabel={showAll ? "Hide earlier messages" : "Show full conversation"}
+              >
+                <AppText variant="label" color="primary">
+                  {showAll ? "Hide earlier messages" : `Show full conversation (${hiddenCount} earlier)`}
+                </AppText>
+              </Pressable>
+          ) : null}
 
-            {showTyping ? (
-                <View style={[styles.row, styles.rowLeft]}>
-                  <Avatar agent={typingAgent} />
-                  <View style={[styles.bubble, styles.bubbleTheirs, styles.typingBubble]}>
-                    <TypingDots />
-                  </View>
+          <View style={styles.chatArea}>
+            <ScrollView
+                ref={scroll.ref}
+                style={styles.flex}
+                contentContainerStyle={styles.messages}
+                keyboardShouldPersistTaps="handled"
+                maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+                {...scroll.scrollProps}
+            >
+              {visibleEntries.map((e) => (
+                  <Bubble key={e.id} entry={e} />
+              ))}
+
+              {streamingEntry ? <Bubble entry={streamingEntry} /> : null}
+
+              {typing ? (
+                  <TypingBubble agent={step === "revealing" ? pending[0]?.agent : "advisor"} />
+              ) : null}
+
+              {step === "done" && verdict ? <VerdictCard verdict={verdict} /> : null}
+            </ScrollView>
+
+            {scroll.away ? (
+                <View style={styles.jumpWrap} pointerEvents="box-none">
+                  <Pressable
+                      onPress={scroll.followLatest}
+                      style={styles.jumpButton}
+                      accessibilityRole="button"
+                      accessibilityLabel="Jump to the latest message"
+                  >
+                    <Text style={styles.jumpText}>↓ Latest</Text>
+                  </Pressable>
                 </View>
             ) : null}
+          </View>
 
-            {step === "done" && verdict ? <VerdictCard verdict={verdict} /> : null}
-          </ScrollView>
+          <StatusStrip status={status} speaker={speaker} />
 
           {step === "payment" ? (
               <View style={styles.quickReplies}>
@@ -504,6 +474,14 @@ export function DebateScreen({ items, onBack }: Props) {
                 </Pressable>
                 <Pressable style={styles.chip} onPress={chooseInstallment}>
                   <Text style={styles.chipText}>Installment</Text>
+                </Pressable>
+              </View>
+          ) : null}
+
+          {step === "dueday" ? (
+              <View style={styles.quickReplies}>
+                <Pressable style={styles.chip} onPress={skipDueDay}>
+                  <Text style={styles.chipText}>Skip</Text>
                 </Pressable>
               </View>
           ) : null}
@@ -529,13 +507,15 @@ export function DebateScreen({ items, onBack }: Props) {
                               ? `Jump in… (${turnsLeft} left)`
                               : step === "monthly"
                                   ? "Monthly payment in ₱"
-                                  : "Number of months"
+                                  : step === "months"
+                                      ? "Number of months"
+                                      : "Day of the month, e.g. 5"
                     }
                     placeholderTextColor={colors.textMuted}
                     keyboardType={
                       step === "purpose" || step === "chat"
                           ? "default"
-                          : step === "months"
+                          : step === "months" || step === "dueday"
                               ? "number-pad"
                               : "decimal-pad"
                     }
@@ -557,7 +537,7 @@ export function DebateScreen({ items, onBack }: Props) {
           {step === "error" ? (
               <View style={styles.footer}>
                 {error ? <Notice tone="error">{error}</Notice> : null}
-                <View style={styles.footerRow}>
+                <View style={styles.footerRow}>\fu
                   <Button label="Back" variant="secondary" onPress={onBack} style={styles.footerBack} />
                   <Button label="Try again" onPress={retry} style={styles.footerNext} />
                 </View>
@@ -573,117 +553,3 @@ export function DebateScreen({ items, onBack }: Props) {
       </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: layout.borderWidth,
-    borderBottomColor: colors.border,
-  },
-  back: { fontSize: 34, lineHeight: 36, color: colors.primary },
-  messages: { padding: spacing.lg, gap: spacing.md },
-  row: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
-  rowLeft: { justifyContent: "flex-start" },
-  rowRight: { justifyContent: "flex-end" },
-  leftColumn: { flexShrink: 1, maxWidth: "82%", gap: 2 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: colors.textOnPrimary, fontWeight: "700" },
-  bubble: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.lg,
-  },
-  bubbleTheirs: { borderBottomLeftRadius: 4 },
-  typingBubble: { backgroundColor: colors.surfaceMuted },
-  bubbleMine: {
-    backgroundColor: colors.primary,
-    borderBottomRightRadius: 4,
-    maxWidth: "82%",
-  },
-  mineText: { ...textStyles.body, color: colors.textOnPrimary },
-  dotsRow: { flexDirection: "row", gap: 5, paddingVertical: 6, paddingHorizontal: 4 },
-  dot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.textMuted },
-  quickReplies: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-  },
-  chip: {
-    minHeight: layout.controlHeightSmall,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: layout.borderWidth,
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryTint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipText: { ...textStyles.button, color: colors.primary },
-  composer: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderTopWidth: layout.borderWidth,
-    borderTopColor: colors.border,
-  },
-  input: {
-    ...textStyles.body,
-    flex: 1,
-    minHeight: layout.controlHeight,
-    maxHeight: 120,
-    paddingHorizontal: spacing.lg,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    color: colors.text,
-  },
-  send: {
-    width: layout.controlHeight,
-    height: layout.controlHeight,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sendDisabled: { backgroundColor: colors.disabledBg },
-  sendText: { color: colors.textOnPrimary, fontSize: 22, fontWeight: "700" },
-  verdictCard: {
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: layout.borderWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  verdictBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-  },
-  listBlock: { gap: spacing.xs },
-  listRow: { flexDirection: "row", gap: spacing.sm },
-  bullet: { ...textStyles.body, color: colors.textSecondary },
-  footer: { padding: spacing.lg, gap: spacing.md },
-  footerRow: { flexDirection: "row", gap: spacing.md },
-  footerBack: { flex: 1 },
-  footerNext: { flex: 2 },
-});

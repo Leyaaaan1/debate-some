@@ -17,7 +17,7 @@ import {
 type Status = "idle" | "extracting" | "done" | "error";
 
 type Props = {
-  onBack: () => void;
+  onBack?: () => void;
   onContinue: (items: ReviewedItem[]) => void;
 };
 
@@ -85,12 +85,14 @@ export function UploadScreen({ onBack, onContinue }: Props) {
         <>
           {formError ? <Notice tone="error">{formError}</Notice> : null}
           <View style={styles.footerRow}>
-            <Button label="Back" variant="secondary" onPress={onBack} style={styles.back} />
+            {onBack ? (
+                <Button label="Back" variant="secondary" onPress={onBack} style={styles.back} />
+            ) : null}
             <Button
-              label="Continue"
-              onPress={handleContinue}
-              disabled={busy || items.length === 0}
-              style={styles.next}
+                label="Continue"
+                onPress={handleContinue}
+                disabled={busy || items.length === 0}
+                style={styles.next}
             />
           </View>
         </>

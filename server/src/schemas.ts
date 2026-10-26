@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const money = z.number().min(0).max(1_000_000_000).nullable().optional();
-
+const dayOfMonth = z.number().int().min(1).max(31);
 export const PurchaseSchema = z
     .object({
         item: z.string().trim().min(1).max(200),
@@ -13,6 +13,10 @@ export const PurchaseSchema = z
         income: money,
         savings: money,
         expenses: money,
+        emergencyFund: money,
+        payFrequency: z.enum(["monthly", "semi_monthly", "weekly", "irregular"]).nullable().optional(),
+        payDays: z.array(dayOfMonth).max(2).nullable().optional(),
+        installmentDueDay: dayOfMonth.nullable().optional(),
     })
     .refine((p) => p.payment === "cash" || (!!p.monthly && !!p.months), {
         message: "Installment needs both monthly and months",

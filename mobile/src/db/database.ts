@@ -1,7 +1,8 @@
+// Save as src/db/database.ts (replaces the old one)
 import type { SQLiteDatabase } from "expo-sqlite";
 
 // Bump this and add a new `if (current < N)` block whenever the tables change.
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 // Passed to <SQLiteProvider onInit>. Runs once when the database opens.
 export async function migrateDb(db: SQLiteDatabase): Promise<void> {
@@ -46,6 +47,15 @@ export async function migrateDb(db: SQLiteDatabase): Promise<void> {
         id INTEGER PRIMARY KEY CHECK (id = 1),
         savings_centavos INTEGER
       );
+    `);
+  }
+
+  if (current < 2) {
+    // Emergency fund and pay schedule. pay_days is text like "15,30".
+    await db.execAsync(`
+      ALTER TABLE profile ADD COLUMN emergency_fund_centavos INTEGER;
+      ALTER TABLE profile ADD COLUMN pay_frequency TEXT;
+      ALTER TABLE profile ADD COLUMN pay_days TEXT;
     `);
   }
 

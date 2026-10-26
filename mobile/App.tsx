@@ -1,8 +1,10 @@
-import { Suspense, useEffect, useState } from "react";
+// Save as App.tsx (replaces the old one)
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SQLiteProvider } from "expo-sqlite";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { TopBar } from "@/components/TopBar";
 import { migrateDb } from "@/db/database";
 import { DebateScreen } from "@/screens/DebateScreen";
 import { FinanceScreen } from "@/screens/FinanceScreen";
@@ -10,7 +12,8 @@ import { UploadScreen } from "@/screens/UploadScreen";
 import type { ReviewedItem } from "@/screens/upload/items";
 import { colors } from "@/theme";
 
-type Route = "finance" | "upload" | "debate";
+// "upload" is the home screen. "profile" is the finance form.
+type Route = "upload" | "profile" | "debate";
 
 function Loading() {
   return (
@@ -20,15 +23,26 @@ function Loading() {
   );
 }
 
+// Only the screens that read or write the database need it.
+function WithDb({ children }: { children: ReactNode }) {
+  return (
+      <Suspense fallback={<Loading />}>
+        <SQLiteProvider databaseName="app.db" onInit={migrateDb} useSuspense>
+          {children}
+        </SQLiteProvider>
+      </Suspense>
+  );
+}
+
 export default function App() {
-  const [route, setRoute] = useState<Route>("finance");
+  const [route, setRoute] = useState<Route>("upload");
   const [reviewedItems, setReviewedItems] = useState<ReviewedItem[]>([]);
 
-  // Android back button goes back one screen instead of closing the app.
+  // Android back button returns to the home screen instead of closing the app.
   useEffect(() => {
-    if (route === "finance") return;
+    if (route === "upload") return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setRoute(route === "debate" ? "upload" : "finance");
+      setRoute("upload");
       return true;
     });
     return () => subscription.remove();
@@ -42,26 +56,35 @@ export default function App() {
   return (
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        {route === "finance" ? (
-            <Suspense fallback={<Loading />}>
-              <SQLiteProvider databaseName="app.db" onInit={migrateDb} useSuspense>
+
+        {/* Home. Stays mounted (just hidden) so your screenshot and items are kept
+          when you visit the profile or the debate and come back. */}
+        <View style={route === "upload" ? styles.flex : styles.hidden}>
+          <TopBar title="Purchase Advisor" onProfile={() => setRoute("profile")} />
+          <UploadScreen onContinue={handleItemsReviewed} />
+        </View>
+
+        {route === "profile" ? (
+            <View style={styles.flex}>
+              <TopBar title="Profile" onBack={() => setRoute("upload")} />
+              <WithDb>
                 <FinanceScreen onSaved={() => setRoute("upload")} />
-              </SQLiteProvider>
-            </Suspense>
-        ) : route === "upload" ? (
-            <UploadScreen onBack={() => setRoute("finance")} onContinue={handleItemsReviewed} />
-        ) : (
-            <Suspense fallback={<Loading />}>
-              <SQLiteProvider databaseName="app.db" onInit={migrateDb} useSuspense>
-                <DebateScreen items={reviewedItems} onBack={() => setRoute("upload")} />
-              </SQLiteProvider>
-            </Suspense>
-        )}
+              </WithDb>
+            </View>
+        ) : null}
+
+        {route === "debate" ? (
+            <WithDb>
+              <DebateScreen items={reviewedItems} onBack={() => setRoute("upload")} />
+            </WithDb>
+        ) : null}
       </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  hidden: { display: "none" },
   loading: {
     flex: 1,
     alignItems: "center",

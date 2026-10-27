@@ -1,17 +1,9 @@
-// Save as src/screens/DebateScreen.tsx (replaces the old one)
+
 import { useEffect, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
-import { AppText, Button, Notice } from "@/components";
+import { Button, Notice } from "@/components";
 import {
   requestDebate,
   requestTurn,
@@ -21,12 +13,14 @@ import {
 import { loadFinanceSnapshot } from "@/services/financeSnapshot";
 import { colors } from "@/theme";
 import type { DebateMessage, Purchase, Verdict } from "@/types";
-import { Bubble, TypingBubble, VerdictCard, agentLabel, type Entry } from "./debate/ChatParts";
-import { MascotPlaceholder, type MascotMood } from "./debate/MascotPlaceholder";
-import { StatusStrip, type ChatStatus } from "./debate/StatusStrip";
-import { screenStyles as styles } from "./debate/styles";
+import { ArenaHeader } from "./debate/ArenaHeader";
+import { Bubble, VerdictCard, type Entry } from "./debate/ChatParts";
+import { DialogueBox, type DialogueAction } from "./debate/DialogueBox";
+import { arenaStyles as styles } from "./debate/arenaStyles";
 import { useChatScroll } from "./debate/useChatScroll";
 import type { ReviewedItem } from "./upload/items";
+import { AppText } from "@/components";
+import {BanigStrip} from "@/components/vintage/Ornaments";
 
 type Props = {
   items: ReviewedItem[];
@@ -49,7 +43,12 @@ type Step =
 const MAX_TURNS = 4;
 
 // The typing dots show this long before an adviser starts writing.
-const TYPING_DELAY_MS = 700;
+const TYPING_DELAY_MS = 1100;
+// Typewriter pacing (tune these to taste)
+const WORD_MS = 180; // normal word
+const COMMA_MS = 380; // after , ; :
+const SENTENCE_MS = 700; // after . ! ?
+const LINGER_MS = 1200; // pause after a message finishes, before the next one starts
 
 const num = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -330,13 +329,13 @@ export function DebateScreen({ items, onBack }: Props) {
           },
         ]);
         setCurrent(null);
-      }, 250);
+      }, LINGER_MS);
       return () => clearTimeout(timer);
     }
 
     // Pause a little longer after punctuation so it reads naturally.
     const last = words[shown - 1] ?? "";
-    const delay = /[.!?]$/.test(last) ? 380 : /[,;:]$/.test(last) ? 200 : 55;
+    const delay = /[.!?]$/.test(last) ? SENTENCE_MS : /[,;:]$/.test(last) ? COMMA_MS : WORD_MS;
     const timer = setTimeout(() => setShown((n) => n + 1), delay);
     return () => clearTimeout(timer);
   }, [current, shown]);
@@ -354,19 +353,15 @@ export function DebateScreen({ items, onBack }: Props) {
 
   const typing = step === "loading" || (step === "revealing" && !current && pending.length > 0);
   const speaking = step === "revealing" && !!current;
+  const streaming = speaking && !!current && shown < wordCount(current.text);
 
-  const status: ChatStatus | null =
-      step === "done" ? "finished" : typing ? "typing" : speaking ? "speaking" : null;
-
-  const speaker =
+  // Who is "on stage" right now (drives the arena highlight and the dialogue speaker tab).
+  const activeAgent: string | undefined =
       speaking && current
-          ? agentLabel(current.agent)
-          : typing && step === "revealing" && pending[0]
-              ? agentLabel(pending[0].agent)
+          ? current.agent
+          : typing && step === "revealing"
+              ? pending[0]?.agent
               : undefined;
-
-  const mood: MascotMood =
-      step === "done" ? "done" : typing ? "thinking" : speaking ? "talking" : "idle";
 
   // By default only the current exchange is shown: your last message and everything after it.
   const lastUserIndex = entries.map((e) => e.side).lastIndexOf("right");
@@ -393,14 +388,50 @@ export function DebateScreen({ items, onBack }: Props) {
       step === "dueday" ||
       (step === "chat" && turnsLeft > 0);
 
+  // ----- Dialogue box content (display only) -----
+  const idleHint: Record<Step, string> = {
+    purpose: "Tell the advisers what you need it for.",
+    payment: "How will you pay? Choose one.",
+    monthly: "Type the monthly payment.",
+    months: "Type how many months.",
+    dueday: "Type the due day, or skip.",
+    loading: "",
+    revealing: "",
+    chat:
+        turnsLeft > 0
+            ? "What will you do? Jump in, or ask for the verdict."
+            : "No more interruptions left. Time for the verdict.",
+    done: "",
+    error: "The advisers lost their train of thought.",
+  };
+
+  const dialogueAgent = typing && step !== "revealing" ? "advisor" : activeAgent ?? "advisor";
+  const dialogueText = streamingEntry ? streamingEntry.text : idleHint[step];
+
+  const actions: DialogueAction[] =
+      step === "payment"
+          ? [
+            { label: "Cash", onPress: chooseCash },
+            { label: "Installment", onPress: chooseInstallment },
+          ]
+          : step === "dueday"
+              ? [{ label: "Skip", onPress: skipDueDay }]
+              : step === "chat"
+                  ? [{ label: "Get final verdict", onPress: getVerdict }]
+                  : [];
+
+  const compactArena = scroll.keyboardOpen || step === "done";
+
   return (
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <KeyboardAvoidingView
             style={styles.flex}
             behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
+          <BanigStrip rows={1} size={6} />
+
           <View style={styles.header}>
-            <Pressable onPress={onBack} hitSlop={12} accessibilityLabel="Go back">
+            <Pressable onPress={onBack} hitSlop={12} accessibilityLabel="Go back" style={styles.backBtn}>
               <Text style={styles.back}>‹</Text>
             </Pressable>
             <View style={styles.flex}>
@@ -413,8 +444,14 @@ export function DebateScreen({ items, onBack }: Props) {
             </View>
           </View>
 
-          {/* Hidden while the keyboard is open so small screens keep room for the chat. */}
-          {scroll.keyboardOpen ? null : <MascotPlaceholder mood={mood} />}
+          <View style={styles.arenaWrap}>
+            <ArenaHeader
+                purchase={purchaseRef.current}
+                activeAgent={activeAgent}
+                judged={step === "done"}
+                compact={compactArena}
+            />
+          </View>
 
           {hiddenCount > 0 ? (
               <Pressable
@@ -442,12 +479,6 @@ export function DebateScreen({ items, onBack }: Props) {
                   <Bubble key={e.id} entry={e} />
               ))}
 
-              {streamingEntry ? <Bubble entry={streamingEntry} /> : null}
-
-              {typing ? (
-                  <TypingBubble agent={step === "revealing" ? pending[0]?.agent : "advisor"} />
-              ) : null}
-
               {step === "done" && verdict ? <VerdictCard verdict={verdict} /> : null}
             </ScrollView>
 
@@ -465,79 +496,63 @@ export function DebateScreen({ items, onBack }: Props) {
             ) : null}
           </View>
 
-          <StatusStrip status={status} speaker={speaker} />
-
-          {step === "payment" ? (
-              <View style={styles.quickReplies}>
-                <Pressable style={styles.chip} onPress={chooseCash}>
-                  <Text style={styles.chipText}>Cash</Text>
-                </Pressable>
-                <Pressable style={styles.chip} onPress={chooseInstallment}>
-                  <Text style={styles.chipText}>Installment</Text>
-                </Pressable>
-              </View>
-          ) : null}
-
-          {step === "dueday" ? (
-              <View style={styles.quickReplies}>
-                <Pressable style={styles.chip} onPress={skipDueDay}>
-                  <Text style={styles.chipText}>Skip</Text>
-                </Pressable>
-              </View>
-          ) : null}
-
-          {step === "chat" ? (
-              <View style={styles.quickReplies}>
-                <Pressable style={styles.chip} onPress={getVerdict}>
-                  <Text style={styles.chipText}>Get final verdict</Text>
-                </Pressable>
-              </View>
-          ) : null}
-
-          {showComposer ? (
-              <View style={styles.composer}>
-                <TextInput
-                    style={styles.input}
-                    value={input}
-                    onChangeText={setInput}
-                    placeholder={
-                      step === "purpose"
-                          ? "e.g. For school and work"
-                          : step === "chat"
-                              ? `Jump in… (${turnsLeft} left)`
-                              : step === "monthly"
-                                  ? "Monthly payment in ₱"
-                                  : step === "months"
-                                      ? "Number of months"
-                                      : "Day of the month, e.g. 5"
-                    }
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType={
-                      step === "purpose" || step === "chat"
-                          ? "default"
-                          : step === "months" || step === "dueday"
-                              ? "number-pad"
-                              : "decimal-pad"
-                    }
-                    multiline={step === "purpose" || step === "chat"}
-                    returnKeyType="send"
-                    onSubmitEditing={handleSend}
+          {step !== "done" ? (
+              <View style={styles.dock}>
+                <DialogueBox
+                    agent={dialogueAgent}
+                    text={dialogueText}
+                    typing={typing}
+                    streaming={streaming}
+                    actions={actions}
+                    onTap={handleTap}
                 />
-                <Pressable
-                    onPress={handleSend}
-                    disabled={!input.trim()}
-                    style={[styles.send, !input.trim() && styles.sendDisabled]}
-                    accessibilityLabel="Send"
-                >
-                  <Text style={styles.sendText}>↑</Text>
-                </Pressable>
+
+                {showComposer ? (
+                    <View style={styles.composer}>
+                      <TextInput
+                          style={styles.input}
+                          value={input}
+                          onChangeText={setInput}
+                          placeholder={
+                            step === "purpose"
+                                ? "e.g. For school and work"
+                                : step === "chat"
+                                    ? `Jump in… (${turnsLeft} left)`
+                                    : step === "monthly"
+                                        ? "Monthly payment in ₱"
+                                        : step === "months"
+                                            ? "Number of months"
+                                            : "Day of the month, e.g. 5"
+                          }
+                          placeholderTextColor={colors.textMuted}
+                          keyboardType={
+                            step === "purpose" || step === "chat"
+                                ? "default"
+                                : step === "months" || step === "dueday"
+                                    ? "number-pad"
+                                    : "decimal-pad"
+                          }
+                          multiline={step === "purpose" || step === "chat"}
+                          returnKeyType="send"
+                          onSubmitEditing={handleSend}
+                      />
+                      <Pressable
+                          onPress={handleSend}
+                          disabled={!input.trim()}
+                          style={[styles.send, !input.trim() && styles.sendDisabled]}
+                          accessibilityLabel="Send"
+                      >
+                        <Text style={[styles.sendText, !input.trim() && styles.sendTextDisabled]}>↑</Text>
+                      </Pressable>
+                    </View>
+                ) : null}
               </View>
           ) : null}
 
           {step === "error" ? (
               <View style={styles.footer}>
                 {error ? <Notice tone="error">{error}</Notice> : null}
-                <View style={styles.footerRow}>\fu
+                <View style={styles.footerRow}>
                   <Button label="Back" variant="secondary" onPress={onBack} style={styles.footerBack} />
                   <Button label="Try again" onPress={retry} style={styles.footerNext} />
                 </View>

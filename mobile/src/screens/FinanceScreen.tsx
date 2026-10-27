@@ -1,8 +1,11 @@
-// Save as src/screens/FinanceScreen.tsx (replaces the old one)
+// SAVE AS: src/screens/FinanceScreen.tsx   (REPLACES the old file)
+// Logic is identical (load, preview, validate, save). Only the layout/JSX changed:
+//   - <Screen> -> <VintageScreen>, sections framed in antique panels, summary moved to the top.
+// REQUIRES the new files: src/theme/vintage.ts, src/components/vintage/*
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
-import { AppText, Button, Notice, Screen, TextField } from "@/components";
+import { AppText, Button, Notice, TextField } from "@/components";
 import { loadFinance, saveFinance } from "@/db/financeRepo";
 import { loadProfile, saveProfile } from "@/db/profileRepo";
 import { colors, spacing } from "@/theme";
@@ -24,6 +27,8 @@ import {
 import { RecordSection } from "./finance/RecordSection";
 import { SECTIONS, type SectionId } from "./finance/sections";
 import { SummaryCard } from "./finance/SummaryCard";
+import {VintageScreen} from "@/components/vintage/VintageScreen";
+import {PaperPanel, Plaque} from "@/components/vintage/Ornaments";
 
 type Props = { onSaved: () => void };
 
@@ -86,7 +91,8 @@ export function FinanceScreen({ onSaved }: Props) {
   };
 
   return (
-      <Screen
+      <VintageScreen
+          kicker="Talaan ng Pera"
           title="Your finances"
           subtitle="Tell us about your monthly money so the advice fits your real situation."
           footer={
@@ -102,49 +108,59 @@ export function FinanceScreen({ onSaved }: Props) {
             </View>
         ) : (
             <>
+              <Plaque title="Budget overview" caption="Buod" />
+              <PaperPanel ornate padding={spacing.sm}>
+                <SummaryCard summary={summary} />
+              </PaperPanel>
+
+              <Plaque title="Money in & out" caption="Kita at Gastos" />
               {SECTIONS.map((def) => (
-                  <RecordSection
-                      key={def.id}
-                      def={def}
-                      rows={draft.rows[def.id]}
-                      onChange={(rows) => setRows(def.id, rows)}
-                  />
+                  <PaperPanel key={def.id} tone="deep" padding={spacing.sm}>
+                    <RecordSection def={def} rows={draft.rows[def.id]} onChange={(rows) => setRows(def.id, rows)} />
+                  </PaperPanel>
               ))}
 
-              <TextField
-                  label="Total savings (₱, optional)"
-                  placeholder="0"
-                  value={draft.savings}
-                  onChangeText={(text) => setDraft((d) => (d ? { ...d, savings: text } : d))}
-                  keyboardType="decimal-pad"
-                  autoCapitalize="none"
-              />
+              <Plaque title="Savings" caption="Ipon" />
+              <PaperPanel ornate>
+                <View style={styles.stack}>
+                  <TextField
+                      label="Total savings (₱, optional)"
+                      placeholder="0"
+                      value={draft.savings}
+                      onChangeText={(text) => setDraft((d) => (d ? { ...d, savings: text } : d))}
+                      keyboardType="decimal-pad"
+                      autoCapitalize="none"
+                  />
 
-              <View style={styles.group}>
-                <TextField
-                    label="Emergency fund (₱, optional)"
-                    placeholder="0"
-                    value={profile.emergencyFund}
-                    onChangeText={(text) => setProfile((p) => ({ ...p, emergencyFund: text }))}
-                    keyboardType="decimal-pad"
-                    autoCapitalize="none"
-                />
-                <AppText variant="label" color="textSecondary">
-                  The part of your savings you keep for emergencies. We will not count it as money you
-                  can spend. Saving 3 to 6 months of your bills is a common goal.
-                </AppText>
-              </View>
+                  <View style={styles.group}>
+                    <TextField
+                        label="Emergency fund (₱, optional)"
+                        placeholder="0"
+                        value={profile.emergencyFund}
+                        onChangeText={(text) => setProfile((p) => ({ ...p, emergencyFund: text }))}
+                        keyboardType="decimal-pad"
+                        autoCapitalize="none"
+                    />
+                    <AppText variant="label" color="textSecondary">
+                      The part of your savings you keep for emergencies. We will not count it as money you
+                      can spend. Saving 3 to 6 months of your bills is a common goal.
+                    </AppText>
+                  </View>
+                </View>
+              </PaperPanel>
 
-              <PayScheduleSection value={profile} onChange={setProfile} />
-
-              <SummaryCard summary={summary} />
+              <Plaque title="Pay schedule" caption="Sahod" />
+              <PaperPanel tone="deep" padding={spacing.sm}>
+                <PayScheduleSection value={profile} onChange={setProfile} />
+              </PaperPanel>
             </>
         )}
-      </Screen>
+      </VintageScreen>
   );
 }
 
 const styles = StyleSheet.create({
   loading: { paddingVertical: spacing.xxl, alignItems: "center" },
+  stack: { gap: spacing.lg },
   group: { gap: spacing.sm },
 });

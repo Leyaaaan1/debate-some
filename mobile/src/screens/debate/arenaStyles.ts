@@ -48,7 +48,7 @@ export const arenaStyles = StyleSheet.create({
     // log (finished messages)
     chatArea: {
         flex: 1,
-        minHeight: 170,
+        minHeight: 60,
         marginHorizontal: spacing.lg,
         marginTop: spacing.sm,
         borderWidth: 1,

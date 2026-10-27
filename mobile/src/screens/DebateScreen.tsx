@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Button, Notice } from "@/components";
@@ -220,6 +220,7 @@ export function DebateScreen({ items, onBack }: Props) {
   const handleSend = () => {
     const text = input.trim();
     if (!text) return;
+    Keyboard.dismiss();
 
     if (step === "purpose") {
       answers.current.purpose = text;
@@ -420,14 +421,11 @@ export function DebateScreen({ items, onBack }: Props) {
                   ? [{ label: "Get final verdict", onPress: getVerdict }]
                   : [];
 
-  const compactArena = scroll.keyboardOpen || step === "done";
+  const compactArena = step === "done";
 
   return (
-      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-        <KeyboardAvoidingView
-            style={styles.flex}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
+      <SafeAreaView style={styles.safe} edges={scroll.keyboardOpen ? ["top"] : ["top", "bottom"]}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <BanigStrip rows={1} size={6} />
 
           <View style={styles.header}>
@@ -444,14 +442,16 @@ export function DebateScreen({ items, onBack }: Props) {
             </View>
           </View>
 
-          <View style={styles.arenaWrap}>
-            <ArenaHeader
-                purchase={purchaseRef.current}
-                activeAgent={activeAgent}
-                judged={step === "done"}
-                compact={compactArena}
-            />
-          </View>
+          {scroll.keyboardOpen ? null : (
+              <View style={styles.arenaWrap}>
+                <ArenaHeader
+                    purchase={purchaseRef.current}
+                    activeAgent={activeAgent}
+                    judged={step === "done"}
+                    compact={compactArena}
+                />
+              </View>
+          )}
 
           {hiddenCount > 0 ? (
               <Pressable
@@ -498,14 +498,16 @@ export function DebateScreen({ items, onBack }: Props) {
 
           {step !== "done" ? (
               <View style={styles.dock}>
-                <DialogueBox
-                    agent={dialogueAgent}
-                    text={dialogueText}
-                    typing={typing}
-                    streaming={streaming}
-                    actions={actions}
-                    onTap={handleTap}
-                />
+                {scroll.keyboardOpen ? null : (
+                    <DialogueBox
+                        agent={dialogueAgent}
+                        text={dialogueText}
+                        typing={typing}
+                        streaming={streaming}
+                        actions={actions}
+                        onTap={handleTap}
+                    />
+                )}
 
                 {showComposer ? (
                     <View style={styles.composer}>

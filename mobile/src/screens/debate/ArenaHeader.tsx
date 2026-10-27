@@ -66,12 +66,19 @@ function FighterCard({ name, caption, glyph, active, bg, fg }: FighterProps) {
     return (
         <View style={f.wrap}>
             <View style={f.shadow} />
-            <View style={[f.card, active && { backgroundColor: bg, borderColor: fg }]}>
-                <Animated.View style={[f.seal, { backgroundColor: bg, borderColor: fg }, { transform: [{ translateY: bob }] }]}>
+            <View style={[f.card, active && f.cardOn]}>
+                <Animated.View
+                    style={[
+                        f.seal,
+                        { backgroundColor: bg, borderColor: fg },
+                        active && f.sealOn,
+                        { transform: [{ translateY: bob }] },
+                    ]}
+                >
                     <Text style={[f.glyph, { color: fg }]}>{glyph}</Text>
                 </Animated.View>
                 <View style={f.text}>
-                    <Text style={f.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    <Text style={[f.name, active && f.nameOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                         {name}
                     </Text>
                     <Text style={[f.caption, active && f.captionOn]} numberOfLines={1}>
@@ -241,7 +248,10 @@ const f = StyleSheet.create({
     text: { flex: 1 },
     name: { ...textStyles.caption, fontFamily: vintageFonts.serif, fontWeight: "700", letterSpacing: 0.5, color: colors.text },
     caption: { ...textStyles.caption, fontFamily: vintageFonts.serif, fontStyle: "italic", color: colors.textSecondary },
-    captionOn: { fontFamily: vintageFonts.mono, fontStyle: "normal", color: colors.accent },
+    captionOn: { fontFamily: vintageFonts.mono, fontStyle: "normal", color: colors.textOnPrimary },
+    nameOn: { color: colors.textOnPrimary },
+    cardOn: { backgroundColor: palette.green800, borderColor: palette.green500 },
+    sealOn: { backgroundColor: paper.light, borderColor: palette.green500 },
 });
 
 const v = StyleSheet.create({

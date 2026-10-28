@@ -20,9 +20,9 @@ type Props = {
 
 const SPEAKERS: Record<string, { label: string; bg: string }> = {
     advisor: { label: "ADVISER", bg: colors.primary },
-    advocate: { label: "ADVOCATE", bg: palette.green700 },
-    skeptic: { label: "SKEPTIC", bg: colors.textSecondary },
-    judge: { label: "JUDGE", bg: colors.warning },
+    advocate: { label: "ABOGADO", bg: palette.green700 },
+    skeptic: { label: "PISKAL", bg: colors.textSecondary },
+    judge: { label: "HUKOM", bg: colors.warning },
 };
 
 const speakerOf = (agent?: string) =>

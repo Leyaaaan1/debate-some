@@ -43,9 +43,8 @@ const barColor = (ratio: number) =>
     ratio >= 0.5 ? palette.green500 : ratio >= 0.2 ? colors.warning : colors.danger;
 
 // ---------- small fighter card (seal + name side by side) ----------
-type FighterProps = { name: string; caption: string; glyph: string; active: boolean; bg: string; fg: string };
-
-function FighterCard({ name, caption, glyph, active, bg, fg }: FighterProps) {
+type FighterProps = { name: string; caption: string; quote: string; glyph: string; active: boolean; bg: string; fg: string };
+function FighterCard({ name, caption, quote, glyph, active, bg, fg }: FighterProps) {
     const bob = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -81,8 +80,8 @@ function FighterCard({ name, caption, glyph, active, bg, fg }: FighterProps) {
                     <Text style={[f.name, active && f.nameOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                         {name}
                     </Text>
-                    <Text style={[f.caption, active && f.captionOn]} numberOfLines={1}>
-                        {active ? "speaking…" : caption}
+                    <Text style={[f.caption, active && f.captionOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                        {active ? quote : caption}
                     </Text>
                 </View>
             </View>
@@ -186,7 +185,8 @@ export function ArenaHeader({ purchase, activeAgent, judged, compact }: Props) {
                 <View style={a.row}>
                     <FighterCard
                         name="SKEPTIC"
-                        caption="Mapagduda"
+                        caption="Piskal"
+                        quote="“Objection!”"
                         glyph="?"
                         active={activeAgent === "skeptic"}
                         bg={colors.surfaceMuted}
@@ -195,7 +195,8 @@ export function ArenaHeader({ purchase, activeAgent, judged, compact }: Props) {
                     <VsBadge />
                     <FighterCard
                         name="ADVOCATE"
-                        caption="Tagapagtanggol"
+                        caption="Abogado"
+                        quote="“Your Honor…”"
                         glyph="!"
                         active={activeAgent === "advocate"}
                         bg={agentColors.advocate.bg}

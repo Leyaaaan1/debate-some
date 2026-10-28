@@ -4,6 +4,7 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { Button, Notice } from "@/components";
+import type { ComponentRef } from "react";
 import {
   requestDebate,
   requestTurn,
@@ -79,7 +80,7 @@ export function DebateScreen({ items, onBack }: Props) {
       id: "intro",
       side: "left",
       agent: "advisor",
-      text: `Let's talk about "${item.name}". What do you need it for?`,
+      text: `Court is in session. Case: "${item.name}". What do you need it for?`,
     },
   ]);
   const [pending, setPending] = useState<DebateMessage[]>([]);
@@ -97,6 +98,7 @@ export function DebateScreen({ items, onBack }: Props) {
   const historyRef = useRef<HistoryItem[]>([]);
   const verdictRef = useRef<Verdict | null>(null); // the verdict from the first round
   const retryRef = useRef<(() => void) | null>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [turnsUsed, setTurnsUsed] = useState(0);
 
   // What the user told us in the chat.
@@ -213,7 +215,7 @@ export function DebateScreen({ items, onBack }: Props) {
   };
 
   const getVerdict = () => {
-    reply("Give me the final verdict.");
+    reply("Hatol na, Your Honor.");
     loadVerdict();
   };
 
@@ -295,7 +297,27 @@ export function DebateScreen({ items, onBack }: Props) {
   };
 
   const retry = () => retryRef.current?.();
+  const raiseHand = () => {
+    if (step !== "revealing" || MAX_TURNS - turnsUsed <= 0) return;
 
+    // The line being typed right now counts as said.
+    if (current) {
+      setEntries((list) => [
+        ...list,
+        { id: current.id, side: "left", agent: current.agent, stage: current.stage, text: current.text },
+      ]);
+    }
+
+    // Tell the backend only what the user actually heard.
+    const unseen = pending.length;
+    historyRef.current = historyRef.current.slice(0, historyRef.current.length - unseen);
+
+    setPending([]);
+    setCurrent(null);
+    say("Sustained! Sige, makikinig kami.");
+    setStep("chat"); // shows the composer; sending goes through the existing sendTurn
+    setTimeout(() => inputRef.current?.focus(), 150);
+  };
   // A: start the next message. The typing dots show for a moment first.
   useEffect(() => {
     if (step !== "revealing" || current) return;
@@ -391,8 +413,8 @@ export function DebateScreen({ items, onBack }: Props) {
 
   // ----- Dialogue box content (display only) -----
   const idleHint: Record<Step, string> = {
-    purpose: "Tell the advisers what you need it for.",
-    payment: "How will you pay? Choose one.",
+    purpose: "Tell the court what you need it for.",
+    payment: "How will you pay? The court wants to know.",
     monthly: "Type the monthly payment.",
     months: "Type how many months.",
     dueday: "Type the due day, or skip.",
@@ -400,10 +422,10 @@ export function DebateScreen({ items, onBack }: Props) {
     revealing: "",
     chat:
         turnsLeft > 0
-            ? "What will you do? Jump in, or ask for the verdict."
-            : "No more interruptions left. Time for the verdict.",
+            ? "Your move. Object, or ask for the hatol."
+            : "No more objections left. Time for the hatol.",
     done: "",
-    error: "The advisers lost their train of thought.",
+    error: "The court is in recess. Try again?",
   };
 
   const dialogueAgent = typing && step !== "revealing" ? "advisor" : activeAgent ?? "advisor";
@@ -418,8 +440,10 @@ export function DebateScreen({ items, onBack }: Props) {
           : step === "dueday"
               ? [{ label: "Skip", onPress: skipDueDay }]
               : step === "chat"
-                  ? [{ label: "Get final verdict", onPress: getVerdict }]
-                  : [];
+                  ? [{ label: "Hatol na, Your Honor", onPress: getVerdict }]
+                  : step === "revealing" && MAX_TURNS - turnsUsed > 0
+                      ? [{ label: "Raise hand", onPress: raiseHand }]
+                      : [];
 
   const compactArena = step === "done";
 
@@ -437,7 +461,7 @@ export function DebateScreen({ items, onBack }: Props) {
               <AppText variant="label" color="textSecondary">
                 {extraItems > 0
                     ? `Debating the first item (${extraItems} more not included yet)`
-                    : "Should you buy it? Let's argue it out."}
+                    : "The court is in session. Let's argue it out."}
               </AppText>
             </View>
           </View>
@@ -512,6 +536,7 @@ export function DebateScreen({ items, onBack }: Props) {
                 {showComposer ? (
                     <View style={styles.composer}>
                       <TextInput
+                          ref={inputRef}
                           style={styles.input}
                           value={input}
                           onChangeText={setInput}

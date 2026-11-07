@@ -1,13 +1,13 @@
+
 import type { Purchase } from "../schemas";
-
-const peso = (n: number) =>
-    (n < 0 ? "-" : "") + "₱" + Math.abs(Math.round(n)).toLocaleString("en-US");
-
+import { analyze, peso, LIMITS } from "./finance.engine";
+import { describeMemory } from "./memory.engine";
 const ordinal = (n: number) => {
     const s = ["th", "st", "nd", "rd"];
     const v = n % 100;
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
+
 const FREQUENCY: Record<NonNullable<Purchase["payFrequency"]>, string> = {
     monthly: "once a month",
     semi_monthly: "twice a month",
@@ -15,10 +15,10 @@ const FREQUENCY: Record<NonNullable<Purchase["payFrequency"]>, string> = {
     irregular: "irregular (changes from month to month)",
 };
 
-const gapDays = (from: number, to: number) =>
-    ((Math.min(to, 30) - Math.min(from, 30)) % 30 + 30) % 30;
-
+// The facts every voice sees: the advisers and the Judge.
+// The facts every voice sees: the advisers and the Judge.
 export function buildFacts(p: Purchase): string {
+    const a = analyze(p);
     const lines: string[] = [];
     const unknown = "unknown (not provided)";
 
@@ -26,17 +26,12 @@ export function buildFacts(p: Purchase): string {
     lines.push(`What the user needs it for (their own words): ${p.purpose}`);
     lines.push(`Listed price: ${peso(p.price)}`);
 
-    const isInstallment = p.payment === "installment" && !!p.monthly && !!p.months;
-    let totalCost = p.price;
-
-    if (isInstallment) {
-        totalCost = p.monthly! * p.months!;
-        const extra = totalCost - p.price;
+    if (a.isInstallment) {
         lines.push(`Payment: installment, ${peso(p.monthly!)} per month for ${p.months} months`);
-        lines.push(`Total repayment: ${peso(totalCost)}`);
+        lines.push(`Total repayment: ${peso(a.totalCost)}`);
         lines.push(
-            extra > 0
-                ? `Extra paid over the listed price: ${peso(extra)} (${Math.round((extra / p.price) * 100)}% more)`
+            a.extraPaid > 0
+                ? `Extra paid over the listed price: ${peso(a.extraPaid)} (${a.extraPct}% more)`
                 : `Extra paid over the listed price: none`
         );
         lines.push(`Interest rate and fees: unknown unless stated above`);
@@ -51,33 +46,22 @@ export function buildFacts(p: Purchase): string {
     );
 
     // ---------- Emergency fund ----------
-    // It can never be more than the savings the user actually has.
-    const emergency =
-        p.emergencyFund != null
-            ? p.savings != null
-                ? Math.min(p.emergencyFund, p.savings)
-                : p.emergencyFund
-            : null;
-    // Savings that are free to spend. If we know the emergency fund, subtract it.
-    const spendable =
-        p.savings != null ? (emergency != null ? Math.max(p.savings - emergency, 0) : p.savings) : null;
-
-    if (emergency == null) {
+    if (a.emergencyFund == null) {
         lines.push(`Emergency fund (savings kept for emergencies): ${unknown}`);
     } else {
-        lines.push(`Emergency fund (savings kept for emergencies, not for spending): ${peso(emergency)}`);
-        if (p.expenses != null && p.expenses > 0) {
+        lines.push(`Emergency fund (savings kept for emergencies, not for spending): ${peso(a.emergencyFund)}`);
+        if (a.emergencyMonths != null) {
             lines.push(
-                `The emergency fund covers about ${(emergency / p.expenses).toFixed(1)} months of bills and expenses (3 to 6 months is a common goal)`
+                `The emergency fund covers about ${a.emergencyMonths.toFixed(1)} months of bills and expenses (3 to 6 months is a common goal)`
             );
         }
-        if (spendable != null) {
-            lines.push(`Savings the user can spend without touching the emergency fund: ${peso(spendable)}`);
+        if (a.spendable != null) {
+            lines.push(`Savings the user can spend without touching the emergency fund: ${peso(a.spendable)}`);
         }
     }
 
     // ---------- Pay schedule ----------
-    const payDays = [...(p.payDays ?? [])].sort((a, b) => a - b);
+    const payDays = [...(p.payDays ?? [])].sort((x, y) => x - y);
 
     if (p.payFrequency == null) {
         lines.push(`Pay schedule: ${unknown}`);
@@ -92,64 +76,79 @@ export function buildFacts(p: Purchase): string {
         }
     }
 
-    if (isInstallment) {
-        if (p.payFrequency === "semi_monthly" && p.income != null && p.monthly! > p.income / 2) {
+    if (a.isInstallment) {
+        if (a.needsBothPaydays) {
             lines.push(`The monthly installment is bigger than the pay from a single payday`);
         }
         if (p.installmentDueDay != null) {
             lines.push(`The installment is due on day ${p.installmentDueDay} of each month`);
-            const canCompare =
-                (p.payFrequency === "monthly" || p.payFrequency === "semi_monthly") && payDays.length > 0;
-            if (canCompare) {
-                const since = Math.min(...payDays.map((d) => gapDays(d, p.installmentDueDay!)));
-                const until = Math.min(...payDays.map((d) => gapDays(p.installmentDueDay!, d)));
+            const t = a.timing;
+            if (t.known) {
                 lines.push(
-                    since === 0
+                    t.onPayday
                         ? `The due date falls on a payday`
-                        : `The due date is about ${since} days after a payday and ${until} days before the next one`
+                        : `The due date is about ${t.daysSincePayday} days after a payday and ${t.daysToNextPayday} days before the next one`
                 );
+                if (t.inDangerWindow) {
+                    lines.push(
+                        `That is inside petsa de peligro (the last ${LIMITS.paydayDangerDays} days before payday)`
+                    );
+                }
             }
         }
     }
 
     // ---------- Affordability ----------
-    if (p.income != null && p.income > 0) {
-        lines.push(
-            `Total cost as a share of one month's income: ${Math.round((totalCost / p.income) * 100)}%`
-        );
+    if (a.shareOfIncomePct != null) {
+        lines.push(`Total cost as a share of one month's income: ${a.shareOfIncomePct}%`);
     }
 
-    // Savings we count toward the purchase: not the emergency fund.
-    const saved = spendable ?? p.savings ?? 0;
-
-    if (p.income != null && p.expenses != null) {
-        const left = p.income - p.expenses;
-        lines.push(`Money left each month after bills (before this purchase): ${peso(left)}`);
-        if (isInstallment) {
+    if (a.monthlyLeft != null) {
+        lines.push(`Money left each month after bills (before this purchase): ${peso(a.monthlyLeft)}`);
+        if (a.isInstallment && a.monthlyLeftAfter != null) {
+            lines.push(`Money left each month after bills AND this installment: ${peso(a.monthlyLeftAfter)}`);
+        } else if (a.monthsToSave != null) {
             lines.push(
-                `Money left each month after bills AND this installment: ${peso(left - p.monthly!)}`
-            );
-        } else if (left > 0 && p.price > saved) {
-            const months = Math.ceil((p.price - saved) / left);
-            lines.push(
-                `Months needed to save the full price (counting current savings${emergency != null ? ", but not the emergency fund" : ""}): ${months}`
+                `Months needed to save the full price (counting current savings${a.emergencyFund != null ? ", but not the emergency fund" : ""}): ${a.monthsToSave}`
             );
         }
     }
 
-    if (!isInstallment && p.savings != null) {
+    if (!a.isInstallment && a.cashLeft != null) {
         lines.push(
-            `Savings left after paying cash: ${peso(p.savings - p.price)} (negative means savings do not cover it)`
+            `Savings left after paying cash: ${peso(a.cashLeft)} (negative means savings do not cover it)`
         );
-        if (emergency != null && spendable != null) {
-            const dip = Math.min(Math.max(p.price - spendable, 0), emergency);
+        if (a.emergencyDip != null) {
             lines.push(
-                dip > 0
-                    ? `Paying cash would use ${peso(dip)} of the emergency fund`
+                a.emergencyDip > 0
+                    ? `Paying cash would use ${peso(a.emergencyDip)} of the emergency fund`
                     : `Paying cash would not touch the emergency fund`
             );
         }
     }
+
+    const memoryLines = describeMemory(p.memory, p.item);
+    if (memoryLines.length) lines.push("", ...memoryLines);
+
+    return lines.join("\n");
+}
+// The Judge sees the same facts plus the app's own checks.
+// The advisers do not, so they do not just repeat a verdict.
+export function buildJudgeFacts(p: Purchase): string {
+    const a = analyze(p);
+    const lines = [buildFacts(p), "", "App checks (calculated by the app from the numbers above, not by the user or an adviser):"];
+
+    lines.push(`- Verdict limit from the numbers, for a non-essential purchase: ${a.verdictLimit}`);
+    if (a.reasons.length) {
+        for (const r of a.reasons) lines.push(`- Why: ${r.text}`);
+    } else {
+        lines.push(`- Why: no money problem found in the numbers`);
+    }
+    lines.push(
+        a.missing.length
+            ? `- Confidence limit: ${a.confidenceLimit} (unknown: ${a.missing.join(", ")})`
+            : `- Confidence limit: ${a.confidenceLimit} (everything needed is known)`
+    );
 
     return lines.join("\n");
 }

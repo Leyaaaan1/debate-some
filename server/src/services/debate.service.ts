@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { createCache } from "../lib/cache";
 import { askJson } from "./ai-json";
+import { runAgent } from "./run-agent";
+import { runJudge } from "./judge.service";
+import { advocateChain, skepticChain } from "../chains";
+import type { Purchase } from "../schemas";
 import { buildFacts } from "./finance.service";
-import { ADVOCATE, SKEPTIC, JUDGE } from "../prompts/debate";
-import { ArgumentSchema, VerdictSchema, type Purchase } from "../schemas";
 
 type Agent = "advocate" | "skeptic";
 type Message = { id: string; agent: Agent; stage: "opening" | "rebuttal"; text: string };
@@ -11,19 +13,17 @@ type Message = { id: string; agent: Agent; stage: "opening" | "rebuttal"; text: 
 async function compute(purchase: Purchase) {
     const facts = buildFacts(purchase);
 
-    // Round 1: each agent sees only the facts.
     const openingPrompt = `Facts about the purchase:\n\n${facts}\n\nWrite your opening argument.`;
     const [advOpen, skpOpen] = await Promise.all([
-        askJson({ prompt: openingPrompt, system: ADVOCATE }, ArgumentSchema),
-        askJson({ prompt: openingPrompt, system: SKEPTIC }, ArgumentSchema),
+        runAgent(advocateChain, openingPrompt),
+        runAgent(skepticChain, openingPrompt),
     ]);
 
-    // Round 2: each agent answers the other's strongest point.
     const rebuttalPrompt = (mine: string, theirs: string) =>
         `Facts about the purchase:\n\n${facts}\n\nYour opening argument was:\n"${mine}"\n\nThe other adviser said:\n"${theirs}"\n\nWrite your rebuttal. Answer their strongest point directly. Do not repeat your opening.`;
     const [advReb, skpReb] = await Promise.all([
-        askJson({ prompt: rebuttalPrompt(advOpen.text, skpOpen.text), system: ADVOCATE }, ArgumentSchema),
-        askJson({ prompt: rebuttalPrompt(skpOpen.text, advOpen.text), system: SKEPTIC }, ArgumentSchema),
+        runAgent(advocateChain, rebuttalPrompt(advOpen.text, skpOpen.text)),
+        runAgent(skepticChain, rebuttalPrompt(skpOpen.text, advOpen.text)),
     ]);
 
     const messages: Message[] = [
@@ -37,14 +37,10 @@ async function compute(purchase: Purchase) {
     const transcript = messages
         .map((m) => `${m.agent === "advocate" ? "Advocate" : "Skeptic"} (${m.stage}): ${m.text}`)
         .join("\n\n");
-    const verdict = await askJson(
-        {
-            prompt: `Facts about the purchase:\n\n${facts}\n\nThe debate:\n\n${transcript}\n\nGive your verdict.`,
-            system: JUDGE,
-        },
-        VerdictSchema
+    const verdict = await runJudge(
+        purchase,
+        `The debate:\n\n${transcript}\n\nGive your verdict.`
     );
-
     return {
         messages,
         verdict: {

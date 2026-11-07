@@ -59,18 +59,23 @@ export async function requestDebate(purchase: Purchase): Promise<DebateResult> {
 }
 
 // The user said something: the advocate and the skeptic both reply.
+// If the user chose a different payment plan, the server also sends back the updated purchase.
 export async function requestTurn(
     purchase: Purchase,
     history: HistoryItem[],
     userMessage: string
-): Promise<{ messages: DebateMessage[] }> {
-  const data = await post<{ messages: DebateMessage[] }>("/debate/turn", {
+): Promise<{ messages: DebateMessage[]; purchase?: Purchase }> {
+  const data = await post<{ messages: DebateMessage[]; purchase?: Purchase }>("/debate/turn", {
     purchase: clean(purchase),
     history,
     userMessage,
   });
   if (!Array.isArray(data.messages)) throw new Error("The server sent an unexpected response.");
-  return data;
+  // The server uses null for "not provided". Drop those so it matches the app's Purchase.
+  return {
+    messages: data.messages,
+    purchase: data.purchase ? (clean(data.purchase) as Purchase) : undefined,
+  };
 }
 
 // The user asked for the final verdict after chatting.

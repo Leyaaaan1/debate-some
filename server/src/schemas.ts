@@ -2,6 +2,19 @@ import { z } from "zod";
 
 const money = z.number().min(0).max(1_000_000_000).nullable().optional();
 const dayOfMonth = z.number().int().min(1).max(31);
+
+// The user's own past decisions, sent by the app from the phone's database.
+// It is context for the advisers. It is never used to change a verdict limit.
+const MemoryItemSchema = z.object({
+    item: z.string().trim().min(1).max(60),
+    price: z.number().min(0).max(1_000_000_000),
+    verdict: z.enum(["BUY", "WAIT", "DONT_BUY"]),
+    daysAgo: z.number().int().min(0).max(3650),
+    outcome: z.enum(["bought", "skipped", "waiting"]).nullable().optional(),
+    worthIt: z.boolean().nullable().optional(),
+});
+export const MemorySchema = z.object({ recent: z.array(MemoryItemSchema).max(10) });
+
 export const PurchaseSchema = z
     .object({
         item: z.string().trim().min(1).max(200),
@@ -17,6 +30,7 @@ export const PurchaseSchema = z
         payFrequency: z.enum(["monthly", "semi_monthly", "weekly", "irregular"]).nullable().optional(),
         payDays: z.array(dayOfMonth).max(2).nullable().optional(),
         installmentDueDay: dayOfMonth.nullable().optional(),
+        memory: MemorySchema.nullable().optional(),
     })
     .refine((p) => p.payment === "cash" || (!!p.monthly && !!p.months), {
         message: "Installment needs both monthly and months",
@@ -24,16 +38,20 @@ export const PurchaseSchema = z
     });
 export type Purchase = z.infer<typeof PurchaseSchema>;
 
-export const ArgumentSchema = z.object({ text: z.string().min(1) });
-
+export const ArgumentSchema = z.object({
+    text: z
+        .string()
+        .min(1)
+        .describe("One short chat message, max 35 words, plain text, no double quotes or line breaks."),
+});
 export const VerdictSchema = z.object({
     verdict: z.enum(["BUY", "WAIT", "DONT_BUY"]),
     confidence: z.enum(["low", "medium", "high"]),
-    summary: z.string(),
-    reasonsFor: z.array(z.string()),
-    reasonsAgainst: z.array(z.string()),
-    missingInfo: z.array(z.string()),
-    wouldChangeIf: z.string(),
+    summary: z.string().describe("1 to 2 short spoken sentences, max 30 words. Name the single deciding factor."),
+    reasonsFor: z.array(z.string()).describe("0 to 2 items, each max 8 words."),
+    reasonsAgainst: z.array(z.string()).describe("0 to 2 items, each max 8 words."),
+    missingInfo: z.array(z.string()).describe("0 to 2 items, each max 8 words."),
+    wouldChangeIf: z.string().describe("One conditional sentence, max 15 words."),
 });
 
 // ---------- Screenshot extraction ----------

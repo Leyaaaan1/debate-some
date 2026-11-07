@@ -185,7 +185,7 @@ export function ArenaHeader({ purchase, activeAgent, judged, compact }: Props) {
                 <View style={a.row}>
                     <FighterCard
                         name="SKEPTIC"
-                        caption="Piskal"
+                        caption="Team Tipid"
                         quote="“Objection!”"
                         glyph="?"
                         active={activeAgent === "skeptic"}
@@ -195,7 +195,7 @@ export function ArenaHeader({ purchase, activeAgent, judged, compact }: Props) {
                     <VsBadge />
                     <FighterCard
                         name="ADVOCATE"
-                        caption="Abogado"
+                        caption="Team Deserve"
                         quote="“Your Honor…”"
                         glyph="!"
                         active={activeAgent === "advocate"}

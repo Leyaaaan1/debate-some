@@ -1,10 +1,7 @@
-// Save as src/db/database.ts (replaces the old one)
 import type { SQLiteDatabase } from "expo-sqlite";
 
-// Bump this and add a new `if (current < N)` block whenever the tables change.
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
-// Passed to <SQLiteProvider onInit>. Runs once when the database opens.
 export async function migrateDb(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
   const current = row?.user_version ?? 0;
@@ -56,6 +53,27 @@ export async function migrateDb(db: SQLiteDatabase): Promise<void> {
       ALTER TABLE profile ADD COLUMN emergency_fund_centavos INTEGER;
       ALTER TABLE profile ADD COLUMN pay_frequency TEXT;
       ALTER TABLE profile ADD COLUMN pay_days TEXT;
+    `);
+  }
+
+  if (current < 3) {
+    // Past decisions. created_at is milliseconds since 1970. outcome stays empty until the
+    // user says what happened: 'bought', 'skipped' or 'waiting'. worth_it is 1, 0 or empty.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS decision (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at INTEGER NOT NULL,
+        item TEXT NOT NULL,
+        price_centavos INTEGER NOT NULL,
+        payment TEXT NOT NULL,
+        verdict TEXT NOT NULL,
+        confidence TEXT,
+        summary TEXT,
+        outcome TEXT,
+        worth_it INTEGER,
+        outcome_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS decision_created_idx ON decision (created_at DESC);
     `);
   }
 

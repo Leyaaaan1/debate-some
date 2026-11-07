@@ -98,7 +98,7 @@ export function UploadScreen({ onBack, onContinue }: Props) {
                     <Button label="Back" variant="secondary" onPress={onBack} style={styles.back} />
                 ) : null}
                 <Button
-                    label="Enter the arena"
+                    label="Justify Your Purchase"
                     onPress={handleContinue}
                     disabled={busy || items.length === 0}
                     style={styles.next}

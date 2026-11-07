@@ -1,29 +1,24 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, FunctionCallingConfigMode } from "@google/genai";
 import { config } from "../config";
 import { HttpError } from "../errors";
-import type { AiProvider, AiRequest } from "./types";
-
+import type { AiProvider, AiRequest, AiToolCall } from "./types";
+import { limited } from "./limiter";
 const client = new GoogleGenAI({ apiKey: config.geminiApiKey });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Limits how many Gemini calls run at once so a few users cannot burn the
-// per-minute quota in one burst.
-let active = 0;
-const waiters: (() => void)[] = [];
-async function acquire() {
-    if (active < config.maxConcurrentAiCalls) {
-        active++;
-        return;
-    }
-    await new Promise<void>((resolve) => waiters.push(resolve));
-}
-function release() {
-    const next = waiters.shift();
-    if (next) next(); // hand the slot straight to the next waiter
-    else active--;
-}
 
-async function callWithFallback(req: AiRequest): Promise<string> {
+type GenerateParams = Parameters<typeof client.models.generateContent>[0];
+type Reply = { text?: string; functionCalls?: { name?: string; args?: Record<string, unknown> }[] };
+type Generate = (params: GenerateParams) => Promise<Reply>;
+const realGenerate: Generate = (params) => client.models.generateContent(params);
+
+// A 400 means Gemini did not like what we sent (for example, a schema it cannot handle).
+const isBadRequest = (err: unknown) =>
+    (err as { status?: number } | null)?.status === 400 || /INVALID_ARGUMENT/i.test(String(err));
+
+// Tries each model in order, twice. `read` pulls what we want out of Gemini's reply.
+// `generate` is only a parameter so tests can replace the real Gemini call.
+async function callModels<T>(req: AiRequest, generate: Generate, read: (r: Reply) => T): Promise<T> {
     const contents = req.image
         ? [
             {
@@ -36,20 +31,51 @@ async function callWithFallback(req: AiRequest): Promise<string> {
         ]
         : req.prompt;
 
+    const tools = req.tools?.length
+        ? [
+            {
+                functionDeclarations: req.tools.map((t) => ({
+                    name: t.name,
+                    description: t.description,
+                    parametersJsonSchema: t.parameters,
+                })),
+            },
+        ]
+        : undefined;
+
     let lastError: unknown;
     // Round 2 waits 8s because free tiers often hit per-minute limits.
     for (let round = 0; round < 2; round++) {
         for (const model of config.models) {
-            try {
-                const result = await client.models.generateContent({
+            const run = (schema?: Record<string, unknown>) =>
+                generate({
                     model,
                     contents,
                     config: {
                         systemInstruction: req.system,
                         responseMimeType: req.json ? "application/json" : undefined,
+                        responseJsonSchema: schema,
+                        tools,
+                        toolConfig: tools
+                            ? { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } }
+                            : undefined,
                     },
                 });
-                return result.text ?? "";
+            try {
+                let result: Reply;
+                try {
+                    result = await run(req.json ? req.schema : undefined);
+                } catch (err) {
+                    // The schema itself may be the problem. Try this model once without it;
+                    // askJson still checks the shape, so nothing breaks.
+                    if (req.schema && isBadRequest(err)) {
+                        console.warn(`Model ${model} rejected the schema, retrying without it:`, String(err).slice(0, 150));
+                        result = await run();
+                    } else {
+                        throw err;
+                    }
+                }
+                return read(result);
             } catch (err) {
                 lastError = err;
                 console.warn(`Model ${model} failed:`, String(err).slice(0, 150));
@@ -61,13 +87,16 @@ async function callWithFallback(req: AiRequest): Promise<string> {
     throw new HttpError(503, "The AI service is busy right now. Please try again in a minute.");
 }
 
+export const callWithFallback = (req: AiRequest, generate: Generate = realGenerate) =>
+    callModels(req, generate, (r) => r.text ?? "");
+
+export const callToolWithFallback = (req: AiRequest, generate: Generate = realGenerate) =>
+    callModels(req, generate, (r): AiToolCall | null => {
+        const call = r.functionCalls?.[0];
+        return call?.name ? { name: call.name, args: call.args ?? {} } : null;
+    });
+
 export const geminiProvider: AiProvider = {
-    async generate(req) {
-        await acquire();
-        try {
-            return await callWithFallback(req);
-        } finally {
-            release();
-        }
-    },
+    generate: (req) => limited(() => callWithFallback(req)),
+    callTool: (req) => limited(() => callToolWithFallback(req)),
 };

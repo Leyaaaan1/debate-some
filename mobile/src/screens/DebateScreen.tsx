@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,6 +21,7 @@ import { useChatScroll } from "./debate/useChatScroll";
 import type { ReviewedItem } from "./upload/items";
 import { AppText } from "@/components";
 import {BanigStrip} from "@/components/vintage/Ornaments";
+import { loadMemory, saveDebateResult, type PurchaseWithMemory } from "@/db/decisionRepo";
 
 type Props = {
   items: ReviewedItem[];
@@ -92,12 +92,18 @@ export function DebateScreen({ items, onBack }: Props) {
   const [step, setStep] = useState<Step>("purpose");
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
-
   // What the server needs to continue the chat. The app keeps it; the server stores nothing.
-  const purchaseRef = useRef<Purchase | null>(null);
+  const purchaseRef = useRef<PurchaseWithMemory | null>(null);
   const historyRef = useRef<HistoryItem[]>([]);
   const verdictRef = useRef<Verdict | null>(null); // the verdict from the first round
   const retryRef = useRef<(() => void) | null>(null);
+  const savedVerdictRef = useRef<Verdict | null>(null);
+  useEffect(() => {
+    const purchase = purchaseRef.current;
+    if (!verdict || !purchase || savedVerdictRef.current === verdict) return;
+    savedVerdictRef.current = verdict;
+    saveDebateResult(db, purchase, verdict).catch(() => {}); // never block the screen
+  }, [verdict, db]);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [turnsUsed, setTurnsUsed] = useState(0);
 
@@ -113,6 +119,7 @@ export function DebateScreen({ items, onBack }: Props) {
     months: null,
     dueDay: null,
   });
+
 
   // ----- Tap to fast-forward -----
   // A tap on the chat shows the rest of the message that is being typed right now.
@@ -154,8 +161,13 @@ export function DebateScreen({ items, onBack }: Props) {
         payDays: finance.payDays,
       };
 
-      const result = await requestDebate(purchase);
-      purchaseRef.current = purchase;
+      // The user's past decisions (kept on this phone) let the advisers notice patterns.
+      // If they cannot be read, the debate still goes ahead without them.
+      const memory = await loadMemory(db).catch(() => null);
+      const purchaseWithMemory: PurchaseWithMemory = memory ? { ...purchase, memory } : purchase;
+
+      const result = await requestDebate(purchaseWithMemory);
+      purchaseRef.current = purchaseWithMemory;
       verdictRef.current = result.verdict; // shown only when the user asks for it
       historyRef.current = result.messages.map((m) => ({ role: m.agent, text: m.text }));
       setCurrent(null);
@@ -167,7 +179,6 @@ export function DebateScreen({ items, onBack }: Props) {
       setStep("error");
     }
   };
-
   // The user jumped in: both advisers reply to them.
   const sendTurn = async (text: string) => {
     const purchase = purchaseRef.current;
@@ -176,6 +187,7 @@ export function DebateScreen({ items, onBack }: Props) {
     setError(null);
     try {
       const result = await requestTurn(purchase, historyRef.current, text);
+      if (result.purchase) purchaseRef.current = result.purchase;
       historyRef.current = [
         ...historyRef.current,
         { role: "user", text },
@@ -215,7 +227,7 @@ export function DebateScreen({ items, onBack }: Props) {
   };
 
   const getVerdict = () => {
-    reply("Hatol na, Your Honor.");
+    reply("Bilhin ko ba?.");
     loadVerdict();
   };
 
@@ -453,9 +465,6 @@ export function DebateScreen({ items, onBack }: Props) {
           <BanigStrip rows={1} size={6} />
 
           <View style={styles.header}>
-            <Pressable onPress={onBack} hitSlop={12} accessibilityLabel="Go back" style={styles.backBtn}>
-              <Text style={styles.back}>‹</Text>
-            </Pressable>
             <View style={styles.flex}>
               <AppText variant="subheading">{item.name}</AppText>
               <AppText variant="label" color="textSecondary">

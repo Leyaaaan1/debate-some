@@ -1,4 +1,4 @@
-import { config } from "../config";
+import { config } from "../config.js";
 // Limits how many AI calls run at once so a few users cannot burn the
 // per-minute quota in one burst.
 let active = 0;

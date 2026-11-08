@@ -1,8 +1,8 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
-import { config } from "../config";
-import { HttpError } from "../errors";
-import { limited } from "./limiter";
+import { config } from "../config.js";
+import { HttpError } from "../errors.js";
+import { limited } from "./limiter.js";
 // One model object per name in config.models, in fallback order.
 export const chatModels = config.models.map((model) => new ChatGoogleGenerativeAI({ model, apiKey: config.geminiApiKey, maxRetries: 2 }));
 const toText = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => p.text ?? "").join("") : "";

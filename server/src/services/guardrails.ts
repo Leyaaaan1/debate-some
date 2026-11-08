@@ -1,8 +1,8 @@
 // No AI here, so they are easy to test.
 
 import type { z } from "zod";
-import type { Purchase, VerdictSchema } from "../schemas";
-import { analyze, type Verdict, type Confidence } from "./finance.engine";
+import type { Purchase, VerdictSchema } from "../schemas.js";
+import { analyze, type Verdict, type Confidence } from "./finance.engine.js";
 
 export type VerdictResult = z.infer<typeof VerdictSchema>;
 

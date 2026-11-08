@@ -1,8 +1,8 @@
-import { runAgent } from "./run-agent";
-import { judgeChain } from "../chains";
-import { buildJudgeFacts } from "./finance.service";
-import { enforce, findProblems, type VerdictResult } from "./guardrails";
-import type { Purchase } from "../schemas";
+import { runAgent } from "./run-agent.js";
+import { buildJudgeFacts } from "./finance.service.js";
+import { enforce, findProblems, type VerdictResult } from "./guardrails.js";
+import type { Purchase } from "../schemas.js";
+import {judgeChain} from "../chains/index.js";
 
 type AskJudge = (prompt: string) => Promise<VerdictResult>;
 

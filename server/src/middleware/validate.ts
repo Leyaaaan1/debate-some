@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import type { z } from "zod";
-import { HttpError } from "../errors";
+import { HttpError } from "../errors.js";
 
 // Validates req.body and replaces it with the cleaned version.
 export const validateBody =

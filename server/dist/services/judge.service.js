@@ -1,7 +1,7 @@
-import { runAgent } from "./run-agent";
-import { judgeChain } from "../chains";
-import { buildJudgeFacts } from "./finance.service";
-import { enforce, findProblems } from "./guardrails";
+import { runAgent } from "./run-agent.js";
+import { buildJudgeFacts } from "./finance.service.js";
+import { enforce, findProblems } from "./guardrails.js";
+import { judgeChain } from "../chains/index.js";
 // `ask` is only a parameter so tests can replace the AI.
 export async function runJudge(purchase, body, ask = (p) => runAgent(judgeChain, p)) {
     const prompt = `Facts about the purchase:\n\n${buildJudgeFacts(purchase)}\n\n${body}`;

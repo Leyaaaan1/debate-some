@@ -1,5 +1,5 @@
-import { HttpError } from "../errors";
-import { limited } from "../providers/limiter";
+import { HttpError } from "../errors.js";
+import { limited } from "../providers/limiter.js";
 // Replaces askJson for the debate agents: limiter + error handling.
 export async function runAgent(chain, input) {
     try {

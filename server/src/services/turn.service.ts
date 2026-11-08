@@ -1,8 +1,8 @@
-import { runAgent } from "./run-agent";
-import { runJudge } from "./judge.service";
-import { advocateChain, skepticChain } from "../chains";
-import type { TurnRequest, VerdictRequest } from "../schemas";
-import { buildFacts } from "./finance.service";
+import { runAgent } from "./run-agent.js";
+import { runJudge } from "./judge.service.js";
+import type { TurnRequest, VerdictRequest } from "../schemas.js";
+import { buildFacts } from "./finance.service.js";
+import {advocateChain, skepticChain} from "../chains/index.js";
 
 type Role = "user" | "advocate" | "skeptic";
 type HistoryItem = { role: Role; text: string };

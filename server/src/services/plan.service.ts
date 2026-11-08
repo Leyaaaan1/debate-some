@@ -1,10 +1,10 @@
 
 import { z } from "zod";
-import { ai } from "../providers";
-import type { AiToolCall } from "../providers/types";
-import { toGeminiSchema } from "../lib/json-schema";
-import { PurchaseSchema, type Purchase } from "../schemas";
-import { peso } from "./finance.engine";
+import type { AiToolCall } from "../providers/types.js";
+import { toGeminiSchema } from "../lib/json-schema.js";
+import { PurchaseSchema, type Purchase } from "../schemas.js";
+import { peso } from "./finance.engine.js";
+import {ai} from "../providers/index.js";
 
 export const PLAN_TOOL_ENABLED = true;
 

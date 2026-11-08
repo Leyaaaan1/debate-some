@@ -2,7 +2,7 @@
 // Logic is identical (pick, extract, edit, validate, continue). Only the layout/JSX changed:
 //   - <Screen> -> <VintageScreen>, tappable dashed dropzone, framed screenshot, "shopping slip" preview.
 // REQUIRES the new files: src/theme/vintage.ts, src/components/vintage/*, src/screens/upload/SlipPreview.tsx
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppText, Button, Notice } from "@/components";
 
@@ -39,8 +39,10 @@ export function UploadScreen({ onBack, onContinue }: Props) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const busy = status === "extracting";
+  const runId = useRef(0);
 
   const runExtraction = async (picked: PickedImage) => {
+    const id = ++runId.current;
     setStatus("extracting");
     setMessage(null);
     setFormError(null);
@@ -49,13 +51,22 @@ export function UploadScreen({ onBack, onContinue }: Props) {
         imageBase64: picked.base64,
         mimeType: picked.mimeType,
       });
+      if (id !== runId.current) return; // cancelled while waiting
       setItems(result.items.map(toDraftItem));
       setWarnings(result.warnings);
       setStatus("done");
     } catch (err) {
+      if (id !== runId.current) return; // cancelled, ignore the error
       setMessage(errorMessage(err));
       setStatus("error");
     }
+  };
+
+  const cancelExtraction = () => {
+    runId.current++; // the running request's result will be ignored
+    setImage(null);
+    setStatus("idle");
+    setMessage(null);
   };
 
   const handlePick = async () => {
@@ -98,7 +109,7 @@ export function UploadScreen({ onBack, onContinue }: Props) {
                     <Button label="Back" variant="secondary" onPress={onBack} style={styles.back} />
                 ) : null}
                 <Button
-                    label="Justify Your Purchase"
+                    label="Sulit ba ‘to?"
                     onPress={handleContinue}
                     disabled={busy || items.length === 0}
                     style={styles.next}
@@ -124,7 +135,6 @@ export function UploadScreen({ onBack, onContinue }: Props) {
                     accessibilityLabel="Choose a screenshot"
                     style={({ pressed }) => [styles.dropzone, pressed && styles.dropzonePressed]}
                 >
-                  <Text style={styles.dropGlyph}>⬆</Text>
                   <Text style={styles.dropTitle}>Tap to choose a screenshot</Text>
                   <Text style={styles.dropHint}>Pili ng larawan</Text>
                   <View style={styles.stamps}>
@@ -146,9 +156,9 @@ export function UploadScreen({ onBack, onContinue }: Props) {
               <AppText variant="body" color="textSecondary">
                 Reading your screenshot…
               </AppText>
+              <Button label="Cancel" variant="secondary" onPress={cancelExtraction} />
             </View>
         ) : null}
-
         {message ? <Notice tone="error">{message}</Notice> : null}
         {status === "error" && image ? (
             <Button label="Try again" variant="secondary" onPress={() => runExtraction(image)} />

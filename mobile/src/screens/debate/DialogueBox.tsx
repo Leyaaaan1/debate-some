@@ -142,7 +142,7 @@ const s = StyleSheet.create({
         color: colors.textOnPrimary,
     },
     panel: { marginTop: 0 },
-    body: { minHeight: 132, justifyContent: "flex-start", paddingTop: spacing.xs },
+    body: { justifyContent: "flex-start", paddingTop: spacing.xs },
     text: { ...textStyles.body, fontFamily: vintageFonts.mono, color: colors.text },
     advance: {
         alignSelf: "flex-end",

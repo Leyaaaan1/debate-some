@@ -1,6 +1,6 @@
-import { buildAgent } from "./agent";
-import { ADVOCATE, SKEPTIC, JUDGE } from "../prompts/debate";
-import { ArgumentSchema, VerdictSchema } from "../schemas";
+import {buildAgent} from "./agent.js";
+import {ADVOCATE, JUDGE, SKEPTIC} from "../prompts/debate.js";
+import {ArgumentSchema, VerdictSchema} from "../schemas.js";
 
 export const advocateChain = buildAgent(ADVOCATE, ArgumentSchema);
 export const skepticChain = buildAgent(SKEPTIC, ArgumentSchema);

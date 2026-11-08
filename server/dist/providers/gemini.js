@@ -1,7 +1,7 @@
 import { GoogleGenAI, FunctionCallingConfigMode } from "@google/genai";
-import { config } from "../config";
-import { HttpError } from "../errors";
-import { limited } from "./limiter";
+import { config } from "../config.js";
+import { HttpError } from "../errors.js";
+import { limited } from "./limiter.js";
 const client = new GoogleGenAI({ apiKey: config.geminiApiKey });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const realGenerate = (params) => client.models.generateContent(params);

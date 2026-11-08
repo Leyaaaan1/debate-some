@@ -1,4 +1,4 @@
-import { HttpError } from "../errors";
+import { HttpError } from "../errors.js";
 // Lets async controllers throw; Express 4 does not catch those by itself.
 export const asyncHandler = (fn) => (req, res, next) => {
     fn(req, res).catch(next);

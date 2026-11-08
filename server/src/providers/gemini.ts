@@ -1,8 +1,8 @@
 import { GoogleGenAI, FunctionCallingConfigMode } from "@google/genai";
-import { config } from "../config";
-import { HttpError } from "../errors";
-import type { AiProvider, AiRequest, AiToolCall } from "./types";
-import { limited } from "./limiter";
+import { config } from "../config.js";
+import { HttpError } from "../errors.js";
+import type { AiProvider, AiRequest, AiToolCall } from "./types.js";
+import { limited } from "./limiter.js";
 const client = new GoogleGenAI({ apiKey: config.geminiApiKey });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

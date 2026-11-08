@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { debateRoutes } from "./debate.routes";
-import { extractRoutes } from "./extract.routes";
+import { debateRoutes } from "./debate.routes.js";
+import { extractRoutes } from "./extract.routes.js";
 
 // No token needed: the app uses this to show "Server connected".
 export const publicRoutes = Router();

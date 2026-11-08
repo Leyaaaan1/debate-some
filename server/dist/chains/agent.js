@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { SystemMessage } from "@langchain/core/messages";
-import { chatModels } from "../providers/langchain";
+import { chatModels } from "../providers/langchain.js";
 // One agent = fixed system prompt + {input} + a model that returns your zod shape.
 export function buildAgent(system, schema) {
     const prompt = ChatPromptTemplate.fromMessages([

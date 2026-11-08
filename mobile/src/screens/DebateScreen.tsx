@@ -77,6 +77,7 @@ export function DebateScreen({ items, onBack }: Props) {
 
   const [entries, setEntries] = useState<Entry[]>([
     {
+
       id: "intro",
       side: "left",
       agent: "advisor",
@@ -88,8 +89,7 @@ export function DebateScreen({ items, onBack }: Props) {
   const [current, setCurrent] = useState<DebateMessage | null>(null);
   const [shown, setShown] = useState(0);
   const [showAll, setShowAll] = useState(false); // show the full conversation history
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [step, setStep] = useState<Step>("purpose");
+  const [verdict, setVerdict] = useState<Verdict | null>(null);  const [step, setStep] = useState<Step>("purpose");
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   // What the server needs to continue the chat. The app keeps it; the server stores nothing.
@@ -452,7 +452,7 @@ export function DebateScreen({ items, onBack }: Props) {
           : step === "dueday"
               ? [{ label: "Skip", onPress: skipDueDay }]
               : step === "chat"
-                  ? [{ label: "Hatol na, Your Honor", onPress: getVerdict }]
+                  ? [{ label: "Ano’ng desisyon?", onPress: getVerdict }]
                   : step === "revealing" && MAX_TURNS - turnsUsed > 0
                       ? [{ label: "Raise hand", onPress: raiseHand }]
                       : [];
@@ -464,7 +464,16 @@ export function DebateScreen({ items, onBack }: Props) {
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <BanigStrip rows={1} size={6} />
 
-          <View style={styles.header}>
+          <View style={[styles.header, { flexDirection: "row", alignItems: "center" }]}>
+            <Pressable
+                onPress={onBack}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                style={{ paddingRight: 12 }}
+            >
+              <Text style={{ fontSize: 22, color: colors.primary }}>←</Text>
+            </Pressable>
             <View style={styles.flex}>
               <AppText variant="subheading">{item.name}</AppText>
               <AppText variant="label" color="textSecondary">

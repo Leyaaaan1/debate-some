@@ -36,8 +36,8 @@ function WithDb({ children }: { children: ReactNode }) {
 
 export default function App() {
   const [route, setRoute] = useState<Route>("upload");
-  const [reviewedItems, setReviewedItems] = useState<ReviewedItem[]>([]);
-
+    const [reviewedItems, setReviewedItems] = useState<ReviewedItem[]>([]);
+    const [debateKey, setDebateKey] = useState(0);
   // Android back button returns to the home screen instead of closing the app.
   useEffect(() => {
     if (route === "upload") return;
@@ -48,10 +48,14 @@ export default function App() {
     return () => subscription.remove();
   }, [route]);
 
-  const handleItemsReviewed = (items: ReviewedItem[]) => {
-    setReviewedItems(items);
-    setRoute("debate");
-  };
+    const handleItemsReviewed = (items: ReviewedItem[]) => {
+        // Same items as before: keep the existing chat. Different items: start fresh.
+        if (JSON.stringify(items) !== JSON.stringify(reviewedItems)) {
+            setReviewedItems(items);
+            setDebateKey((k) => k + 1);
+        }
+        setRoute("debate");
+    };
 
   return (
       <SafeAreaProvider>
@@ -60,7 +64,7 @@ export default function App() {
         {/* Home. Stays mounted (just hidden) so your screenshot and items are kept
           when you visit the profile or the debate and come back. */}
         <View style={route === "upload" ? styles.flex : styles.hidden}>
-          <TopBar title="Purchase Advisor" onProfile={() => setRoute("profile")} />
+            <TopBar title="Tambag" onProfile={() => setRoute("profile")} />
           <UploadScreen onContinue={handleItemsReviewed} />
         </View>
 
@@ -73,11 +77,17 @@ export default function App() {
             </View>
         ) : null}
 
-        {route === "debate" ? (
-            <WithDb>
-              <DebateScreen items={reviewedItems} onBack={() => setRoute("upload")} />
-            </WithDb>
-        ) : null}
+          {reviewedItems.length > 0 ? (
+              <View style={route === "debate" ? styles.flex : styles.hidden}>
+                  <WithDb>
+                      <DebateScreen
+                          key={debateKey}
+                          items={reviewedItems}
+                          onBack={() => setRoute("upload")}
+                      />
+                  </WithDb>
+              </View>
+          ) : null}
       </SafeAreaProvider>
   );
 }

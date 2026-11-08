@@ -1,10 +1,10 @@
 import express from "express";
 import cors from "cors";
-import { config } from "./config";
-import { publicRoutes, apiRoutes } from "./routes";
-import { requireAppToken } from "./middleware/Auth";
-import { aiLimiter } from "./middleware/rateLimit";
-import { notFound, errorHandler } from "./middleware/error";
+import { config } from "./config.js";
+import { requireAppToken } from "./middleware/Auth.js";
+import { aiLimiter } from "./middleware/rateLimit.js";
+import { notFound, errorHandler } from "./middleware/error.js";
+import { apiRoutes, publicRoutes } from "./routes/index.js";
 export const app = express();
 // Needed on most hosts (Render, Railway, Fly) so rate limiting sees the real IP.
 app.set("trust proxy", 1);
@@ -13,7 +13,7 @@ app.use(publicRoutes);
 // Everything below needs the token and is rate limited BEFORE the body is parsed.
 app.use(requireAppToken);
 app.use(aiLimiter);
-app.use("/extract", express.json({ limit: "8mb" })); // screenshots are big
+app.use("/extract", express.json({ limit: "8mb" }));
 app.use(express.json({ limit: "100kb" }));
 app.use(apiRoutes);
 app.use(notFound);

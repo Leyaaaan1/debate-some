@@ -1,5 +1,5 @@
-import { SHARED } from "./shared";
-import { CHAT_STYLE, ADVISER_OUTPUT } from "./adviser";
+import { SHARED } from "./shared.js";
+import { CHAT_STYLE, ADVISER_OUTPUT } from "./adviser.js";
 // ADVOCATE: the "Diskarte" voice (courtroom title: Abogado ng Sale)
 export const ADVOCATE = `${SHARED}
 

@@ -2,7 +2,7 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { SystemMessage } from "@langchain/core/messages";
 import type { Runnable } from "@langchain/core/runnables";
 import type { z } from "zod";
-import { chatModels } from "../providers/langchain";
+import { chatModels } from "../providers/langchain.js";
 
 // One agent = fixed system prompt + {input} + a model that returns your zod shape.
 export function buildAgent<S extends z.ZodTypeAny>(

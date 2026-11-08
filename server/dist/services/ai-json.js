@@ -1,5 +1,5 @@
-import { HttpError } from "../errors";
-import { ai } from "../providers";
+import { ai } from "../providers/index.js";
+import { HttpError } from "../errors.js";
 // One AI call that must return JSON matching the schema.
 // Retries once if the reply is not valid JSON or does not match.
 export async function askJson(req, schema) {

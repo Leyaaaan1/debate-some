@@ -1,7 +1,7 @@
 
-import type { Purchase } from "../schemas";
-import { analyze, peso, LIMITS } from "./finance.engine";
-import { describeMemory } from "./memory.engine";
+import type { Purchase } from "../schemas.js";
+import { analyze, peso, LIMITS } from "./finance.engine.js";
+import { describeMemory } from "./memory.engine.js";
 const ordinal = (n: number) => {
     const s = ["th", "st", "nd", "rd"];
     const v = n % 100;

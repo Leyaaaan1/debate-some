@@ -1,4 +1,4 @@
-import { SHARED } from "./shared";
+import { SHARED } from "./shared.js";
 
 // JUDGE: the final arbiter (courtroom title: Hukom ng Bulsa)
 export const JUDGE = `${SHARED}

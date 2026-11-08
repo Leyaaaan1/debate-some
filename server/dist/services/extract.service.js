@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { createCache } from "../lib/cache";
-import { askJson } from "./ai-json";
-import { EXTRACT } from "../prompts/extract";
-import { AiExtractionSchema, } from "../schemas";
+import { createCache } from "../lib/cache.js";
+import { askJson } from "./ai-json.js";
+import { EXTRACT } from "../prompts/extract.js";
+import { AiExtractionSchema, } from "../schemas.js";
 // Clean the AI's answer. Missing values stay null so the user can fill them in.
 function normalize(raw) {
     const warnings = [];

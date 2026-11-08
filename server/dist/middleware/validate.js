@@ -1,4 +1,4 @@
-import { HttpError } from "../errors";
+import { HttpError } from "../errors.js";
 // Validates req.body and replaces it with the cleaned version.
 export const validateBody = (schema) => (req, _res, next) => {
     const parsed = schema.safeParse(req.body);

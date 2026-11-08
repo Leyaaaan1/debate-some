@@ -1,5 +1,5 @@
-import { analyze, peso, LIMITS } from "./finance.engine";
-import { describeMemory } from "./memory.engine";
+import { analyze, peso, LIMITS } from "./finance.engine.js";
+import { describeMemory } from "./memory.engine.js";
 const ordinal = (n) => {
     const s = ["th", "st", "nd", "rd"];
     const v = n % 100;

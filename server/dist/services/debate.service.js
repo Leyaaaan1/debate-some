@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { createCache } from "../lib/cache";
-import { runAgent } from "./run-agent";
-import { runJudge } from "./judge.service";
-import { advocateChain, skepticChain } from "../chains";
-import { buildFacts } from "./finance.service";
+import { buildFacts } from "./finance.service.js";
+import { runAgent } from "./run-agent.js";
+import { advocateChain, skepticChain } from "../chains/index.js";
+import { runJudge } from "./judge.service.js";
+import { createCache } from "../lib/cache.js";
 async function compute(purchase) {
     const facts = buildFacts(purchase);
     const openingPrompt = `Facts about the purchase:\n\n${facts}\n\nWrite your opening argument.`;

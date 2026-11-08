@@ -1,4 +1,4 @@
-import { peso } from "./finance.engine";
+import { peso } from "./finance.engine.js";
 const MAX_SENT = 10; // must match .max(10) in MemorySchema
 const MAX_LISTED = 5; // how many past decisions are written out
 const WINDOW_DAYS = 30;

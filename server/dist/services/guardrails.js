@@ -1,5 +1,5 @@
 // No AI here, so they are easy to test.
-import { analyze } from "./finance.engine";
+import { analyze } from "./finance.engine.js";
 const VERDICT_RANK = { BUY: 0, WAIT: 1, DONT_BUY: 2 };
 const CONFIDENCE_RANK = { low: 0, medium: 1, high: 2 };
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -1,8 +1,8 @@
 
 import { Router } from "express";
-import { validateBody } from "../middleware/validate";
-import { postDebate, postTurn, postVerdict } from "../controllers/debate.controller";
-import { PurchaseSchema, TurnSchema, VerdictRequestSchema } from "../schemas";
+import { validateBody } from "../middleware/validate.js";
+import { postDebate, postTurn, postVerdict } from "../controllers/debate.controller.js";
+import { PurchaseSchema, TurnSchema, VerdictRequestSchema } from "../schemas.js";
 
 export const debateRoutes = Router();
 debateRoutes.post("/", validateBody(PurchaseSchema), postDebate);

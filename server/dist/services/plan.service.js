@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { ai } from "../providers";
-import { toGeminiSchema } from "../lib/json-schema";
-import { PurchaseSchema } from "../schemas";
-import { peso } from "./finance.engine";
+import { toGeminiSchema } from "../lib/json-schema.js";
+import { PurchaseSchema } from "../schemas.js";
+import { peso } from "./finance.engine.js";
+import { ai } from "../providers/index.js";
 export const PLAN_TOOL_ENABLED = true;
 const PlanChangeSchema = z.object({
     payment: z.enum(["cash", "installment"]).optional().describe("How the user wants to pay."),

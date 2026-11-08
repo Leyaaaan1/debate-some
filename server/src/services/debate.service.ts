@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { createCache } from "../lib/cache";
-import { askJson } from "./ai-json";
-import { runAgent } from "./run-agent";
-import { runJudge } from "./judge.service";
-import { advocateChain, skepticChain } from "../chains";
-import type { Purchase } from "../schemas";
-import { buildFacts } from "./finance.service";
+import {Purchase} from "../schemas.js";
+import {buildFacts} from "./finance.service.js";
+import {runAgent} from "./run-agent.js";
+import {advocateChain, skepticChain} from "../chains/index.js";
+import {runJudge} from "./judge.service.js";
+import {createCache} from "../lib/cache.js";
+
 
 type Agent = "advocate" | "skeptic";
 type Message = { id: string; agent: Agent; stage: "opening" | "rebuttal"; text: string };

@@ -1,7 +1,7 @@
-import { runAgent } from "./run-agent";
-import { runJudge } from "./judge.service";
-import { advocateChain, skepticChain } from "../chains";
-import { buildFacts } from "./finance.service";
+import { runAgent } from "./run-agent.js";
+import { runJudge } from "./judge.service.js";
+import { buildFacts } from "./finance.service.js";
+import { advocateChain, skepticChain } from "../chains/index.js";
 const NAMES = { user: "User", advocate: "Advocate", skeptic: "Skeptic" };
 // Everything in the history and the user's message comes from the app, so it is
 // untrusted text. Stop it from closing the quote block we wrap it in.

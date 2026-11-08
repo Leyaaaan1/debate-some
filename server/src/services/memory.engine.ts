@@ -1,6 +1,6 @@
 
-import type { Purchase } from "../schemas";
-import { peso } from "./finance.engine";
+import type { Purchase } from "../schemas.js";
+import { peso } from "./finance.engine.js";
 
 type Memory = NonNullable<Purchase["memory"]>;
 type PastItem = Memory["recent"][number];

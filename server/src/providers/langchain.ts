@@ -1,9 +1,9 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
-import { config } from "../config";
-import { HttpError } from "../errors";
-import { limited } from "./limiter";
-import type { AiProvider, AiRequest, AiToolCall } from "./types";
+import { config } from "../config.js";
+import { HttpError } from "../errors.js";
+import { limited } from "./limiter.js";
+import type { AiProvider, AiRequest, AiToolCall } from "./types.js";
 
 // One model object per name in config.models, in fallback order.
 export const chatModels = config.models.map(

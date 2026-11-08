@@ -1,5 +1,5 @@
 
-import type { Purchase } from "../schemas";
+import type { Purchase } from "../schemas.js";
 
 // ---------- Numbers you can tune ----------
 export const LIMITS = {

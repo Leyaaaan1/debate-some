@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { config } from "../config";
-import { HttpError } from "../errors";
+import { config } from "../config.js";
+import { HttpError } from "../errors.js";
 // A shared secret in the app only stops casual abuse; anyone can extract it
 // from the app. Real protection needs per-user login or app attestation.
 export const requireAppToken = (req, _res, next) => {

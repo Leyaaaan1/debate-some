@@ -26,6 +26,7 @@ import { loadMemory, saveDebateResult, type PurchaseWithMemory } from "@/db/deci
 type Props = {
   items: ReviewedItem[];
   onBack: () => void;
+  onDone?: () => void;
 };
 
 type Step =
@@ -67,7 +68,7 @@ function readItem(item: ReviewedItem | undefined) {
   };
 }
 
-export function DebateScreen({ items, onBack }: Props) {
+export function DebateScreen({ items, onBack, onDone }: Props) {
   const db = useSQLiteContext();
   const item = readItem(items[0]);
   const extraItems = Math.max(items.length - 1, 0);
@@ -106,6 +107,15 @@ export function DebateScreen({ items, onBack }: Props) {
   }, [verdict, db]);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [turnsUsed, setTurnsUsed] = useState(0);
+
+  useEffect(() => {
+    if (step === "done") onDone?.();
+  }, [step]);
+
+  useEffect(() => {
+    console.log("DebateScreen mounted");
+    return () => console.log("DebateScreen unmounted");
+  }, []);
 
   // What the user told us in the chat.
   const answers = useRef<{
@@ -227,9 +237,23 @@ export function DebateScreen({ items, onBack }: Props) {
   };
 
   const getVerdict = () => {
-    reply("Bilhin ko ba?.");
+    reply("Sulit ba 'to?");
     loadVerdict();
   };
+
+  // Tapping a chip is the same as typing that message.
+  const sendQuick = (text: string) => {
+    if (step !== "chat" || MAX_TURNS - turnsUsed <= 0) return;
+    Keyboard.dismiss();
+    reply(text);
+    setInput("");
+    sendTurn(text);
+  };
+
+  const quickReplies =
+      purchaseRef.current?.payment === "installment"
+          ? ["Paano kung cash na lang?", "Paano kung hintayin ko ang sahod?", "May mas mura ba?"]
+          : ["Paano kung mag-ipon muna ako?", "Paano kung hintayin ko ang sahod?", "May mas mura ba?"];
 
   const handleSend = () => {
     const text = input.trim();
@@ -434,8 +458,8 @@ export function DebateScreen({ items, onBack }: Props) {
     revealing: "",
     chat:
         turnsLeft > 0
-            ? "Your move. Object, or ask for the hatol."
-            : "No more objections left. Time for the hatol.",
+            ? "Your move. Object, or ask for the desisyon."
+            : "No more objections left. Time for the desisyon.",
     done: "",
     error: "The court is in recess. Try again?",
   };
@@ -550,6 +574,34 @@ export function DebateScreen({ items, onBack }: Props) {
                         onTap={handleTap}
                     />
                 )}
+
+                {step === "chat" && turnsLeft > 0 ? (
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
+                        style={{ flexGrow: 0 }}
+                        contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
+                    >
+                      {quickReplies.map((text) => (
+                          <Pressable
+                              key={text}
+                              onPress={() => sendQuick(text)}
+                              accessibilityRole="button"
+                              style={({ pressed }) => ({
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderWidth: 1,
+                                borderColor: colors.primary,
+                                borderRadius: 16,
+                                backgroundColor: pressed ? colors.primaryTintPressed : colors.primaryTint,
+                              })}
+                          >
+                            <Text style={{ color: colors.primary }}>{text}</Text>
+                          </Pressable>
+                      ))}
+                    </ScrollView>
+                ) : null}
 
                 {showComposer ? (
                     <View style={styles.composer}>

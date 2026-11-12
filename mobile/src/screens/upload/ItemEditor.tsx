@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { AppText, Button, Card, TextField } from "../../components";
-import { colors, layout, radius, spacing } from "../../theme";
 import type { DraftItem } from "./items";
-
+import {colors, layout, radius, spacing} from "@/theme";
+import { AppText, Button, Card, TextField } from "@/components";
 const CATEGORIES = ["Electronics", "Clothing", "Groceries", "Home", "Beauty", "Other"];
 
 type Props = {

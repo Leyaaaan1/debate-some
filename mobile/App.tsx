@@ -2,7 +2,8 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { SQLiteProvider } from "expo-sqlite";
+import { SQLiteProvider, useSQLiteContext } from "expo-sqlite";
+import { loadFinanceSnapshot } from "@/services/financeSnapshot";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TopBar } from "@/components/TopBar";
 import { migrateDb } from "@/db/database";
@@ -34,28 +35,84 @@ function WithDb({ children }: { children: ReactNode }) {
   );
 }
 
+// Decides where a user starts: no saved income yet = new user = finance form first.
+function FirstRunCheck({ onDone }: { onDone: (isNew: boolean) => void }) {
+    const db = useSQLiteContext();
+    useEffect(() => {
+        let alive = true;
+        loadFinanceSnapshot(db)
+            .then((snap) => Number((snap as unknown as Record<string, unknown>).income) > 0)
+            .catch(() => true) // if it can't be read, don't trap the user on the form
+            .then((hasIncome) => {
+                if (alive) onDone(!hasIncome);
+            });
+        return () => {
+            alive = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db]);
+    return <Loading />;
+}
+
 export default function App() {
   const [route, setRoute] = useState<Route>("upload");
     const [reviewedItems, setReviewedItems] = useState<ReviewedItem[]>([]);
     const [debateKey, setDebateKey] = useState(0);
+    const [debateDone, setDebateDone] = useState(false);
   // Android back button returns to the home screen instead of closing the app.
-  useEffect(() => {
-    if (route === "upload") return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setRoute("upload");
-      return true;
-    });
-    return () => subscription.remove();
-  }, [route]);
+    const [checked, setChecked] = useState(false);
+    const goHome = () => {
+        if (debateDone) {
+            setReviewedItems([]);
+            setDebateDone(false);
+        }
+        setRoute("upload");
+    };
+
+    useEffect(() => {
+        if (route === "upload") return;
+        const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            goHome();
+            return true;
+        });
+        return () => subscription.remove();
+    }, [route, debateDone]);
+    ;
 
     const handleItemsReviewed = (items: ReviewedItem[]) => {
-        // Same items as before: keep the existing chat. Different items: start fresh.
-        if (JSON.stringify(items) !== JSON.stringify(reviewedItems)) {
-            setReviewedItems(items);
-            setDebateKey((k) => k + 1);
+        // Keep the chat only if it is unfinished and the items are the same.
+        const changed = JSON.stringify(items) !== JSON.stringify(reviewedItems);
+        console.log("items reviewed", { changed, debateDone, debateKey });
+        if (changed || debateDone) {
+            // Phase 1: remove the old debate completely.
+            setReviewedItems([]);
+            setDebateDone(false);
+            // Phase 2: mount a new one with the new items.
+            setTimeout(() => {
+                setDebateKey((k) => k + 1);
+                setReviewedItems(items);
+                setRoute("debate");
+            }, 50);
+            return;
         }
         setRoute("debate");
     };
+
+    if (!checked) {
+        return (
+            <SafeAreaProvider>
+                <StatusBar style="dark" />
+                <WithDb>
+                    <FirstRunCheck
+                        onDone={(isNew) => {
+                            if (isNew) setRoute("profile"); // new user starts on the finance form
+                            setChecked(true);
+                        }}
+                    />
+                </WithDb>
+            </SafeAreaProvider>
+        );
+    }
 
   return (
       <SafeAreaProvider>
@@ -81,9 +138,10 @@ export default function App() {
               <View style={route === "debate" ? styles.flex : styles.hidden}>
                   <WithDb>
                       <DebateScreen
-                          key={debateKey}
+                          key={`${debateKey}:${reviewedItems.map((i) => i.name).join("|")}`}
                           items={reviewedItems}
-                          onBack={() => setRoute("upload")}
+                          onBack={goHome}
+                          onDone={() => setDebateDone(true)}
                       />
                   </WithDb>
               </View>

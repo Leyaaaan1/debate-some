@@ -1,13 +1,10 @@
-// SAVE AS: src/screens/UploadScreen.tsx   (REPLACES the old file)
-// Logic is identical (pick, extract, edit, validate, continue). Only the layout/JSX changed:
-//   - <Screen> -> <VintageScreen>, tappable dashed dropzone, framed screenshot, "shopping slip" preview.
-// REQUIRES the new files: src/theme/vintage.ts, src/components/vintage/*, src/screens/upload/SlipPreview.tsx
+
 import { useState, useRef } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppText, Button, Notice } from "@/components";
 
 import { errorMessage } from "@/services/api";
-import { extractFromImage } from "@/services/extractService";
+import { extractSmart } from "@/services/ocrExtract";
 import { pickScreenshot, type PickedImage } from "@/services/imagePicker";
 import { colors, paper, radius, spacing, textStyles, vintageFonts } from "@/theme";
 import { ItemEditor } from "./upload/ItemEditor";
@@ -47,10 +44,7 @@ export function UploadScreen({ onBack, onContinue }: Props) {
     setMessage(null);
     setFormError(null);
     try {
-      const result = await extractFromImage({
-        imageBase64: picked.base64,
-        mimeType: picked.mimeType,
-      });
+      const result = await extractSmart(picked);
       if (id !== runId.current) return; // cancelled while waiting
       setItems(result.items.map(toDraftItem));
       setWarnings(result.warnings);

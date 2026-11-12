@@ -3,5 +3,7 @@
 .env.*
 !.env.example
 
+dist
+
 # Node.js dependencies
 node_modules/

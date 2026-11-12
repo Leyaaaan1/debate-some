@@ -15,4 +15,3 @@ export const config = {
 if (!config.geminiApiKey) {
     throw new Error("GEMINI_API_KEY is missing. Copy .env.example to .env and fill it in.");
 }
-console.log("tracing:", process.env.LANGSMITH_TRACING, "| key set:", !!process.env.LANGSMITH_API_KEY, "| project:", process.env.LANGSMITH_PROJECT);

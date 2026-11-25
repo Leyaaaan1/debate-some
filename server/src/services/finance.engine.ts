@@ -1,11 +1,13 @@
 
 import type { Purchase } from "../schemas.js";
-
+import { simulateCoverage } from "./risk.engine.js";
 // ---------- Numbers you can tune ----------
 export const LIMITS = {
     paydayDangerDays: 5, // "petsa de peligro" = this many days before a payday
     thinMarginPct: 0.1, // money left after the installment is under 10% of income
     saveFirstMaxMonths: 6, // saving for longer than this is not a realistic plan
+    coverageWaitBelow: 0.9, // covered in fewer than 9 of 10 imagined months = WAIT
+    coverageDontBuyBelow: 0.7, // covered in fewer than 7 of 10 = DONT_BUY
 } as const;
 
 export type Verdict = "BUY" | "WAIT" | "DONT_BUY";
@@ -42,6 +44,7 @@ export type Analysis = {
     monthsToSave: number | null; // cash only: months of saving still needed
 
     timing: PayTiming;
+    coverage: number | null; // share of imagined months where bills + installment are covered
 
     missing: string[]; // facts we do not know
     confidenceLimit: Confidence; // the highest confidence the Judge may report
@@ -130,6 +133,7 @@ export function analyze(p: Purchase): Analysis {
     }
 
     const timing = payTiming(p);
+    const coverage = isInstallment ? simulateCoverage(p) : null;
 
     // ---------- What we do not know ----------
     const missing: string[] = [];
@@ -177,6 +181,12 @@ export function analyze(p: Purchase): Analysis {
                 code: "irregular_income",
                 text: "Income is irregular, so the monthly payment is not a sure thing",
             });
+        }
+        if (coverage != null) {
+            const outOf10 = Math.round(coverage * 10);
+            const text = `Bills plus this installment would be covered in only about ${outOf10} out of 10 imagined months`;
+            if (coverage < LIMITS.coverageDontBuyBelow) hard.push({ code: "income_swings_hard", text });
+            else if (coverage < LIMITS.coverageWaitBelow) caution.push({ code: "income_swings", text });
         }
     } else if (p.savings != null) {
         if (cashLeft != null && cashLeft < 0) {
@@ -238,6 +248,7 @@ export function analyze(p: Purchase): Analysis {
         missing,
         confidenceLimit,
         verdictLimit,
+        coverage,
         reasons: [...hard, ...caution],
     };
 }

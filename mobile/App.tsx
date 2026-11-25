@@ -105,7 +105,7 @@ export default function App() {
                 <WithDb>
                     <FirstRunCheck
                         onDone={(isNew) => {
-                            if (isNew) setRoute("profile"); // new user starts on the finance form
+                            if (isNew) setRoute("profile");
                             setChecked(true);
                         }}
                     />

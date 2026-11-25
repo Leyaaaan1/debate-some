@@ -22,7 +22,6 @@ async function compute(purchase: Purchase) {
     const rebuttalPrompt = (mine: string, theirs: string) =>
         `Facts about the purchase:\n\n${facts}\n\nYour opening argument was:\n"${mine}"\n\nThe other adviser said:\n"${theirs}"\n\nWrite your rebuttal. Answer their strongest point directly. Do not repeat your opening.`;
 
-    // The judge sees the facts and the openings, so it need not wait for the rebuttals.
     const transcript = `Advocate (opening): ${advOpen.text}\n\nSkeptic (opening): ${skpOpen.text}`;
 
     const [advReb, skpReb, verdict] = await Promise.all([
@@ -49,7 +48,6 @@ async function compute(purchase: Purchase) {
 }
 export type DebateResult = Awaited<ReturnType<typeof compute>>;
 
-// Same purchase within 5 minutes = same result, no extra Gemini calls.
 const cache = createCache<DebateResult>(50, 5 * 60_000);
 
 export function runDebate(purchase: Purchase): Promise<DebateResult> {

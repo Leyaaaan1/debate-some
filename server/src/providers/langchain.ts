@@ -7,7 +7,7 @@ import type { AiProvider, AiRequest, AiToolCall } from "./types.js";
 
 // One model object per name in config.models, in fallback order.
 export const chatModels = config.models.map(
-    (model) => new ChatGoogleGenerativeAI({ model, apiKey: config.geminiApiKey, maxRetries: 2 })
+    (model) => new ChatGoogleGenerativeAI({ model, apiKey: config.geminiApiKey, maxRetries: 0 })
 );
 
 const toText = (c: unknown) =>

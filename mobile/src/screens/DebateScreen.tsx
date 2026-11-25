@@ -164,6 +164,8 @@ export function DebateScreen({ items, onBack, onDone }: Props) {
         months: payment === "installment" ? answers.current.months : null,
         installmentDueDay: payment === "installment" ? answers.current.dueDay : null,
         income: finance.income,
+        incomeLow: finance.incomeLow,
+        incomeHigh: finance.incomeHigh,
         savings: finance.savings,
         expenses: finance.expenses,
         emergencyFund: finance.emergencyFund,

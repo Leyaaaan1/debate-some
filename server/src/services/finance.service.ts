@@ -127,6 +127,15 @@ export function buildFacts(p: Purchase): string {
         }
     }
 
+    if (a.coverage != null && p.incomeLow != null && p.incomeHigh != null) {
+        lines.push(
+            `Income range the user gave (their own estimate): lowest ${peso(p.incomeLow)}, usual ${peso(p.income!)}, highest ${peso(p.incomeHigh)}`
+        );
+        lines.push(
+            `In about ${Math.round(a.coverage * 10)} out of 10 imagined months, bills plus this installment are covered. This is an estimate based on the range the user gave`
+        );
+    }
+
     const memoryLines = describeMemory(p.memory, p.item);
     if (memoryLines.length) lines.push("", ...memoryLines);
 

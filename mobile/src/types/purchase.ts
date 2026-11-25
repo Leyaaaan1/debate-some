@@ -1,4 +1,5 @@
 // Save as src/types/purchase.ts (replaces the old one)
+// Save as src/types/purchase.ts (replaces the old one)
 export type PaymentType = "cash" | "installment";
 export type PayFrequency = "monthly" | "semi_monthly" | "weekly" | "irregular";
 
@@ -11,6 +12,8 @@ export type Purchase = {
   monthly?: number | null;
   months?: number | null;
   income?: number | null;
+  incomeLow?: number | null;
+  incomeHigh?: number | null;
   savings?: number | null;
   expenses?: number | null;
   emergencyFund?: number | null;

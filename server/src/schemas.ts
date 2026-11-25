@@ -24,6 +24,8 @@ export const PurchaseSchema = z
         monthly: z.number().positive().nullable().optional(),
         months: z.number().int().positive().max(120).nullable().optional(),
         income: money,
+        incomeLow: money,
+        incomeHigh: money,
         savings: money,
         expenses: money,
         emergencyFund: money,

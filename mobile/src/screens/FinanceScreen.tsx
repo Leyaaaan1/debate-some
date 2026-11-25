@@ -76,6 +76,14 @@ export function FinanceScreen({ onSaved }: Props) {
       setError(parsedProfile.error);
       return;
     }
+    const { incomeLow, incomeHigh } = parsedProfile.value;
+    if (incomeLow !== null && incomeHigh !== null) {
+      const usual = summary?.monthlyIncome ?? 0;
+      if (incomeLow > usual || usual > incomeHigh) {
+        setError("Your usual monthly income must be between your worst and best month.");
+        return;
+      }
+    }
 
     setError(null);
     setSaving(true);

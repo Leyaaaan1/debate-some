@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 5;
 
 export async function migrateDb(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
@@ -75,6 +75,19 @@ export async function migrateDb(db: SQLiteDatabase): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS decision_created_idx ON decision (created_at DESC);
     `);
+  }
+
+  if (current < 5) {
+    // Income range for irregular earners (worst and best month).
+    // It only adds a column if it is missing, so running it twice is safe.
+    const cols = await db.getAllAsync<{ name: string }>("PRAGMA table_info(profile)");
+    const have = new Set(cols.map((c) => c.name));
+    if (!have.has("income_low_centavos")) {
+      await db.execAsync("ALTER TABLE profile ADD COLUMN income_low_centavos INTEGER");
+    }
+    if (!have.has("income_high_centavos")) {
+      await db.execAsync("ALTER TABLE profile ADD COLUMN income_high_centavos INTEGER");
+    }
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);

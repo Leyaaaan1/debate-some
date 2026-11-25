@@ -10,6 +10,8 @@ export type FinanceSnapshot = {
     emergencyFund: number | null;
     payFrequency: PayFrequency | null;
     payDays: number[] | null;
+    incomeLow: number | null; // only when the pay schedule is "It varies"
+    incomeHigh: number | null;
 };
 
 export async function loadFinanceSnapshot(db: SQLiteDatabase): Promise<FinanceSnapshot> {
@@ -29,5 +31,7 @@ export async function loadFinanceSnapshot(db: SQLiteDatabase): Promise<FinanceSn
         emergencyFund: profile.emergencyFund,
         payFrequency: profile.payFrequency,
         payDays: profile.payDays.length ? profile.payDays : null,
+        incomeLow: profile.payFrequency === "irregular" ? profile.incomeLow : null,
+        incomeHigh: profile.payFrequency === "irregular" ? profile.incomeHigh : null,
     };
 }

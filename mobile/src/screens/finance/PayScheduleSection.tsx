@@ -80,9 +80,29 @@ export function PayScheduleSection({ value, onChange }: Props) {
             ) : null}
 
             {value.payFrequency === "irregular" ? (
-                <AppText variant="label" color="textSecondary">
-                    Enter your usual monthly income above. We will treat it as an estimate.
-                </AppText>
+                <>
+                    <AppText variant="label" color="textSecondary">
+                        Enter your usual monthly income above. We will treat it as an estimate. If you
+                        can, add your worst and best month, so the advice can check how often a payment
+                        would fit.
+                    </AppText>
+                    <TextField
+                        label="Worst month (₱, optional)"
+                        placeholder="e.g. 8000"
+                        value={value.incomeLow}
+                        onChangeText={(t) => set({ incomeLow: t })}
+                        keyboardType="decimal-pad"
+                        autoCapitalize="none"
+                    />
+                    <TextField
+                        label="Best month (₱, optional)"
+                        placeholder="e.g. 32000"
+                        value={value.incomeHigh}
+                        onChangeText={(t) => set({ incomeHigh: t })}
+                        keyboardType="decimal-pad"
+                        autoCapitalize="none"
+                    />
+                </>
             ) : null}
         </View>
     );

@@ -21,9 +21,14 @@ async function compute(purchase: Purchase) {
 
     const rebuttalPrompt = (mine: string, theirs: string) =>
         `Facts about the purchase:\n\n${facts}\n\nYour opening argument was:\n"${mine}"\n\nThe other adviser said:\n"${theirs}"\n\nWrite your rebuttal. Answer their strongest point directly. Do not repeat your opening.`;
-    const [advReb, skpReb] = await Promise.all([
+
+    // The judge sees the facts and the openings, so it need not wait for the rebuttals.
+    const transcript = `Advocate (opening): ${advOpen.text}\n\nSkeptic (opening): ${skpOpen.text}`;
+
+    const [advReb, skpReb, verdict] = await Promise.all([
         runAgent(advocateChain, rebuttalPrompt(advOpen.text, skpOpen.text)),
         runAgent(skepticChain, rebuttalPrompt(skpOpen.text, advOpen.text)),
+        runJudge(purchase, `The debate:\n\n${transcript}\n\nGive your verdict.`),
     ]);
 
     const messages: Message[] = [
@@ -33,14 +38,6 @@ async function compute(purchase: Purchase) {
         { id: "s2", agent: "skeptic", stage: "rebuttal", text: skpReb.text },
     ];
 
-    // The judge sees the facts and the whole debate.
-    const transcript = messages
-        .map((m) => `${m.agent === "advocate" ? "Advocate" : "Skeptic"} (${m.stage}): ${m.text}`)
-        .join("\n\n");
-    const verdict = await runJudge(
-        purchase,
-        `The debate:\n\n${transcript}\n\nGive your verdict.`
-    );
     return {
         messages,
         verdict: {
@@ -50,7 +47,6 @@ async function compute(purchase: Purchase) {
         },
     };
 }
-
 export type DebateResult = Awaited<ReturnType<typeof compute>>;
 
 // Same purchase within 5 minutes = same result, no extra Gemini calls.

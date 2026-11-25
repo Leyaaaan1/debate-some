@@ -3,8 +3,6 @@ import { z } from "zod";
 const money = z.number().min(0).max(1_000_000_000).nullable().optional();
 const dayOfMonth = z.number().int().min(1).max(31);
 
-// The user's own past decisions, sent by the app from the phone's database.
-// It is context for the advisers. It is never used to change a verdict limit.
 const MemoryItemSchema = z.object({
     item: z.string().trim().min(1).max(60),
     price: z.number().min(0).max(1_000_000_000),
